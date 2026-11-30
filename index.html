@@ -290,6 +290,33 @@ input[type=date].fc{color-scheme:dark}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style id="tfGuideCss">
+.tfg-btn{background:#0D1A2E;border:1px solid #C9A84C;border-radius:7px;color:#C9A84C;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tfg-btn:hover{background:#142640}
+#tfGuideOv{position:fixed;inset:0;z-index:100000;background:rgba(3,9,20,.72);display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit}
+#tfGuideOv .tfg-box{width:min(780px,100%);max-height:calc(100vh - 36px);background:#0B1627;border:1px solid #1A2E4A;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;color:#DCE6F2}
+#tfGuideOv .tfg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid #1A2E4A;background:linear-gradient(135deg,#0D1A2E,#10213A)}
+#tfGuideOv .tfg-eyebrow{color:#C9A84C;font-size:11px;letter-spacing:.6px;font-weight:700}
+#tfGuideOv h2{margin:4px 0 0;font-size:18px;color:#F5F7FA;font-weight:800}
+#tfGuideOv .tfg-x{background:transparent;border:1px solid #1A2E4A;color:#9FB3CC;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:14px;flex-shrink:0}
+#tfGuideOv .tfg-x:hover{color:#fff;border-color:#C9A84C}
+#tfGuideOv .tfg-scroll{overflow-y:auto;padding:16px 20px 22px}
+#tfGuideOv .tfg-purpose{margin:0 0 12px;font-size:14px;line-height:1.8;color:#F5F7FA}
+#tfGuideOv .tfg-feat{background:#0D1A2E;border:1px solid #1A2E4A;border-radius:10px;padding:10px 14px;margin-bottom:14px}
+#tfGuideOv .tfg-feat summary{cursor:pointer;color:#23A0B5;font-weight:700;font-size:13px}
+#tfGuideOv ul{margin:8px 0 0;padding-inline-start:20px}
+#tfGuideOv li{font-size:13px;line-height:1.85;margin-bottom:4px;color:#C9D6E6}
+#tfGuideOv .tfg-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#tfGuideOv .tfg-tab{background:#0D1A2E;border:1px solid #1A2E4A;color:#9FB3CC;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+#tfGuideOv .tfg-tab.on{background:#1A7A8A;border-color:#23A0B5;color:#fff}
+#tfGuideOv .tfg-pane{background:#0D1A2E;border:1px solid #1A2E4A;border-radius:10px;padding:12px 14px;min-height:90px}
+#tfGuideOv .tfg-tech{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:8px}
+#tfGuideOv .tfg-tech div{background:#081221;border:1px solid #1A2E4A;border-radius:8px;padding:7px 10px;display:flex;flex-direction:column;gap:3px}
+#tfGuideOv .tfg-tech span{font-size:10px;color:#6A85A5;text-transform:uppercase;letter-spacing:.6px}
+#tfGuideOv .tfg-tech code{font-size:12px;color:#C9A84C;direction:ltr;text-align:start;word-break:break-all}
+@media (max-width:640px){#tfGuideOv{padding:0}#tfGuideOv .tfg-box{max-height:100vh;height:100vh;border-radius:0}.tfg-btn .tfg-lbl{display:none}}
+@media print{#tfGuideOv{display:none}}
+</style>
 </head>
 <body>
 <div id="buildBadge" style="position:fixed;bottom:4px;left:6px;color:#3A5070;font-size:9px;z-index:99999;font-family:monospace;pointer-events:none">TrainFlow v7.76</div>
@@ -22510,6 +22537,512 @@ async function _certBulkDownload(ids,kind,method,ov){
   }catch(e){note('لم يكتمل التحميل: '+(e.message||e));return false;}
   finally{_certBulkBusy=false;controls.forEach(function(x){x.disabled=false;});var btn=document.getElementById('certBulkOpen');if(btn)btn.disabled=!_certBulkSelected.size||!!_certRecordsErr;}
 }
+</script>
+<script id="tfGuideJs">
+/* ===== TrainFlow Guide content (AR ¦ EN per bullet) ===== */
+var TF_GUIDE_DATA = {
+'ops-reports': {
+ t:'التقارير التنفيذية (BI) ¦ Executive Reports (BI)', r:'renderOps → renderReportsPage', perm:'ops',
+ p:'لوحة قيادة تحليلية من 10 تقارير مستقلة تُحسب مباشرة من بيانات النظام. ¦ A BI suite of 10 independent reports computed live from system data.',
+ f:['التبويبات: التنفيذي، الإيرادات، المصروفات، الأرباح، التحصيل، العملاء، المبيعات، التدريب، المتدربون، أداء المدربين. ¦ Tabs: Executive, Revenue, Expenses, Profit, Collection, Clients, Sales, Training, Trainees, Trainer performance.','فلتر الفترة: اليوم / الأسبوع / الشهر / الربع / السنة / الكل / مخصص. ¦ Period filter: Today / Week / Month / Quarter / Year / All / Custom.','فلاتر إضافية: المدرب، العميل، نوع البرنامج، حالة الدورة (منتهية / جارية / قادمة). ¦ Extra filters: trainer, client, program type, course status (finished / running / upcoming).','زر Export Executive Report لتصدير التقرير التنفيذي. ¦ Export Executive Report button.'],
+ u:['اختر التبويب ثم الفترة الزمنية؛ تتحدث البطاقات والأرقام فورًا. ¦ Pick a tab and a period; cards and figures update instantly.','ضيّق النتائج بفلتر المدرب أو العميل أو نوع البرنامج. ¦ Narrow results with trainer, client or program filters.','صدّر التقرير التنفيذي للمشاركة مع الإدارة. ¦ Export the executive report to share with management.'],
+ a:['الصفحة متاحة لمن تشمل صلاحياته صفحة إدارة التشغيل (ops). ¦ Visible to users whose permissions include the Operations (ops) page.','الأرقام تُعرض بحسب ما يراه المستخدم من بيانات؛ راجع صلاحيات المالية قبل منح الوصول. ¦ Figures reflect the data the user can see; review finance permissions before granting access.'],
+ b:['مؤشرات: نسبة إنجاز الدورات، معدل نجاح المتدربين، معدل تحويل عروض الأسعار، الإيراد المحصّل مقابل غير المحصّل، صافي الربح. ¦ KPIs: course completion rate, trainee pass rate, quote conversion rate, collected vs outstanding revenue, net profit.','قارن الفترات (شهر/ربع/سنة) لاكتشاف الموسمية واتجاه النمو. ¦ Compare periods (month/quarter/year) to spot seasonality and growth trends.'],
+ d:['تُبنى التقارير من كائن DB (فواتير، عملاء، جلسات، متدربون) المخزّن محليًا والمتزامن مع Firebase. ¦ Reports are built from the DB object (invoices, clients, sessions, trainees) cached locally and synced to Firebase.','الدوال: renderOps ثم renderReportsPage؛ لا كتابة بيانات من هذه الصفحة. ¦ Functions: renderOps then renderReportsPage; this page is read-only.']
+},
+'ops-storage': {
+ t:'تدقيق Firebase ¦ Firebase Audit', r:'renderFirebaseAudit', perm:'ops (dept=ops)',
+ p:'تدقيق حجم قاعدة Firebase Realtime Database وبنيتها. ¦ Audits the size and structure of the Firebase Realtime Database.',
+ f:['قراءة حقيقية من Firebase (وليست تقديرًا): الحجم الإجمالي الفعلي وعدد المسارات الرئيسية وإجمالي العقد. ¦ A real read from Firebase (not an estimate): actual total size, number of top-level paths and total nodes.','قياس كل مسار على حدة، ورصد البيانات المحذوفة المتراكمة (Tombstones) والمحذوفات النهائية والمخفية. ¦ Measures each path and reports accumulated tombstones, permanent deletions and hidden records.','زر إعادة الفحص؛ والقراءة قد تستغرق حتى 20 ثانية. ¦ Re-scan button; reading can take up to 20 seconds.','مخصص لمدير التشغيل فقط. ¦ Reserved for the operations manager.'],
+ u:['لا يلزم المستخدم العادي هذه الصفحة؛ لا تظهر إلا لقسم التشغيل. ¦ Regular users do not need this page; it is shown to the operations department only.'],
+ a:['الوصول مقيّد بالقسم (dept = ops) داخل الكود؛ الإخفاء من القائمة وحده لا يكفي. ¦ Access is restricted in code by department (dept = ops), not only by hiding the menu.','راجع الحجم الكلي وعدد العقد دوريًا، وانتبه للتراكم في المحذوفات. ¦ Review total size and node count regularly and watch tombstone build-up.'],
+ b:['حجم البيانات ونموّها مؤشر تشغيلي لتخطيط تكلفة الاستضافة. ¦ Data size and growth are operational indicators for hosting-cost planning.'],
+ d:['تعتمد على firebaseFetch (REST) وقاعدة trainflow-crm1 على Firebase Realtime Database. ¦ Uses firebaseFetch (REST) against the trainflow-crm1 Firebase Realtime Database.','القراءة فقط؛ تتحقق من الاستهلاك قبل تجاوز حدود الخطة المجانية. ¦ Read-only; use it to watch consumption before hitting free-plan limits.']
+},
+'ops-diag': {
+ t:'تشخيص المزامنة ¦ Sync Diagnostics', r:'renderSyncDiagnostics', perm:'ops (dept=ops)',
+ p:'أداة لمتابعة مزامنة البيانات وأخطائها بين المتصفح وFirebase. ¦ Tool for tracking data synchronisation and errors between the browser and Firebase.',
+ f:['فحص مباشر لحالة الاتصال بـ Firebase وآخر مزامنة معروفة على هذا الجهاز. ¦ Live check of Firebase connectivity and the last known sync on this device.','مقارنة Firebase مع التخزين المحلي لكل صفحات المتدربين (الحالة لكل صفحة). ¦ Compares Firebase with local storage for every trainee page (status per page).','اختبار كتابة/قراءة حقيقي على مسار تشخيصي آمن لا يمس بيانات المتدربين، وآخر استثناء وآخر الأحداث. ¦ A real write/read round-trip on a safe diagnostic path that does not touch trainee data, plus the last exception and recent events.','زر إعادة الفحص وإجراء اختبار شامل؛ لمدير التشغيل فقط. ¦ Re-scan and full-test buttons; operations manager only.'],
+ u:['إذا ظهر تنبيه مزامنة (مؤشر أعلى الصفحة)، افتح هذه الصفحة لمعرفة السبب قبل تكرار الحفظ. ¦ If a sync warning appears (indicator at the top), open this page to see the cause before saving again.'],
+ a:['راقب الأخطاء المتكررة (انتهاء الجلسة، رفض القواعد، تجاوز حدود الاستخدام). ¦ Watch repeating errors (expired session, rules denial, usage limits).','تأكد من أن مستخدمي الإدخال يعملون بجلسة صالحة قبل ساعات الذروة. ¦ Make sure data-entry users have valid sessions before peak hours.'],
+ b:['مؤشر موثوقية البيانات: كلما قلّت أخطاء المزامنة زادت دقة التقارير. ¦ Data-reliability indicator: fewer sync errors means more accurate reports.'],
+ d:['مفاتيح التخزين المحلي: tf4_sync_events، tf4_last_sync_error، tf4_pending_save. ¦ Local keys: tf4_sync_events, tf4_last_sync_error, tf4_pending_save.','الكتابات المعلّقة تُعاد عند عودة الاتصال؛ تحقق من القواعد قبل إعادة المحاولة. ¦ Pending writes retry when connectivity returns; check rules before retrying.']
+},
+'ops-weeklyreport': {
+ t:'التقرير الأسبوعي للإدارة العليا ¦ Weekly Executive Report', r:'renderWeeklyExecReportPage', perm:'ops + مستخدم محدد (u1) ¦ ops + specific user (u1)',
+ p:'تقرير أسبوعي يومي التفصيل للإدارة العليا يُصدَّر إلى Excel. ¦ A day-by-day weekly report for senior management, exportable to Excel.',
+ f:['اختيار الفترة (من/إلى) أو الأسبوع الحالي. ¦ Pick a range (from/to) or the current week.','عدادات: إجمالي الصفوف، اختبارات التكامل، الدورات التدريبية، عروض/فواتير/متابعات، نشاط فريق المبيعات. ¦ Counters: total rows, integrity tests, training courses, quotes/invoices/follow-ups, sales team activity.','معاينة داخل النظام بنفس محتوى ملف Excel، وزر تصدير Excel يملأ القالب الأصلي من المستودع. ¦ In-app preview identical to the Excel file; the Export Excel button fills the original template from the repository.','بنود بلا مصدر بيانات في النظام (نتائج WPR، التسويق) تُدرج بنص ثابت يوميًا. ¦ Items with no data source in the CRM (WPR results, marketing) are filled with fixed daily text.','متاح للمستخدم المخوّل بالهوية فقط (وليس القسم). ¦ Available to the specifically authorised user only (identity-based, not department-based).'],
+ u:['افتح الصفحة في نهاية الأسبوع وراجع الأرقام قبل إرسالها للإدارة. ¦ Open it at week end and review the figures before sending them to management.'],
+ a:['الصلاحية مرتبطة بمعرّف المستخدم u1 داخل الكود؛ تغيير المخوَّل يتطلب تعديل الكود. ¦ Access is tied to user id u1 in code; changing the authorised person requires a code change.'],
+ b:['يربط نشاط المبيعات والتدريب بالأسبوع؛ راجع البنود الثابتة لأنها لا تعكس بيانات حيّة. ¦ Ties sales and training activity to the week; review fixed-text items since they are not live data.'],
+ d:['فحص مزدوج: CU.dept === ops و CU.id === u1؛ التصدير يحمّل القالب من المستودع ويملؤه بلا تغيير التنسيق. ¦ Double check: CU.dept === ops and CU.id === u1; export loads the repository template and fills it without changing formatting.']
+},
+'ops-settings': {
+ t:'إعدادات النظام ¦ System Settings', r:'renderOps (settings tab)', perm:'ops',
+ p:'إعدادات عامة للنظام ومعلومات المركز. ¦ General system settings and institute information.',
+ f:['إشعارات البريد، التقارير الأسبوعية التلقائية، تنبيهات الدفع المتأخر. ¦ Email notifications, automatic weekly reports, late-payment alerts.','العملة الافتراضية (ريال/دولار/درهم) ورابط Zoom الافتراضي. ¦ Default currency (SAR/USD/AED) and default Zoom link.','معلومات المركز وإعداد المزامنة، وزر حفظ الإعدادات. ¦ Institute information, sync setup and a Save Settings button.'],
+ u:['عدّل القيم المطلوبة ثم اضغط حفظ الإعدادات؛ تظهر رسالة تأكيد. ¦ Edit the values then press Save Settings; a confirmation appears.'],
+ a:['معلومات المركز تظهر في عروض الأسعار والمطبوعات؛ تحقق منها بعد أي تغيير. ¦ Institute details appear on quotations and printouts; verify after changes.','لا تشارك رموز المزامنة أو التوكنات خارج الفريق المخوّل. ¦ Do not share sync tokens outside the authorised team.'],
+ b:['العملة المختارة تؤثر على عرض المبالغ في التقارير. ¦ The selected currency affects how amounts are displayed in reports.'],
+ d:['تُحفظ في tf4_inst و tf4_cfg محليًا؛ إعدادات Gist في tf4_gist_id و tf4_gist_token. ¦ Stored locally in tf4_inst and tf4_cfg; Gist settings in tf4_gist_id and tf4_gist_token.']
+},
+'ops-perf': {
+ t:'أداء فريق المبيعات ¦ Sales Team Performance', r:'renderSalesPerf', perm:'salesperf',
+ p:'متابعة يومية ومقارنة وتنبيهات لأداء موظفي المبيعات. ¦ Daily tracking, comparison and alerts for sales staff.',
+ f:['تبويبات: تسجيل نشاط اليوم، لوحة الأداء، سجل النشاط، مقارنة الفريق، التنبيهات. ¦ Tabs: log today, performance board, activity log, team comparison, alerts.','يعتمد على موظفي المبيعات المسجلين في دليل المستخدمين. ¦ Based on sales staff listed in the user directory.'],
+ u:['سجّل نشاطك اليومي من تبويب تسجيل نشاط اليوم، ثم تابع لوحة الأداء. ¦ Log your daily activity from the first tab, then follow the performance board.'],
+ a:['أضف موظفي المبيعات في صفحة المستخدمين بقسم المبيعات ليظهروا هنا. ¦ Add sales staff in Users under the sales department so they appear here.'],
+ b:['قارن بين الموظفين بالمبيعات والمتابعات والاتصالات، واستخدم التنبيهات لرصد التراجع مبكرًا. ¦ Compare staff by sales, follow-ups and calls; use alerts to catch decline early.'],
+ d:['البيانات من tf4_daily و tf4_sales_targets والفواتير؛ تظهر رسالة فارغة إذا لم يوجد موظفو مبيعات. ¦ Data from tf4_daily, tf4_sales_targets and invoices; shows an empty message if no sales staff exist.']
+},
+'ops-users': {
+ t:'المستخدمون والصلاحيات ¦ Users & Permissions', r:'renderUsers', perm:'users',
+ p:'إدارة حسابات الموظفين وصلاحيات الوصول. ¦ Manage employee accounts and access permissions.',
+ f:['بطاقات: إجمالي المستخدمين، مستشارو المبيعات، المدربون، منسقو التدريب. ¦ Cards: total users, sales reps, trainers, training coordinators.','زر + إضافة مستخدم. ¦ + Add User button.','مصفوفة الصلاحيات: المستخدم مقابل (إدارة التشغيل، المستخدمون، المبيعات، المدربين، التدريب، المالية، المتدربون، كتالوج الدورات). ¦ Permission matrix: user versus (Operations, Users, Sales, Trainers, Training, Finance, Trainees, Course catalog).'],
+ u:['اضغط + إضافة مستخدم واملأ الاسم والقسم والدور والبريد والهاتف. ¦ Press + Add User and fill name, department, role, email and phone.','عدّل مستخدمًا من صفّه في المصفوفة. ¦ Edit a user from their matrix row.'],
+ a:['أعطِ أقل صلاحيات لازمة؛ لا تمنح المالية إلا للمخوّلين. ¦ Grant least privilege; give Finance only to authorised staff.','عند إيقاف موظف احذف حسابه أو سحب صلاحياته فورًا. ¦ When a staff member leaves, remove the account or revoke permissions immediately.','تسجيل الدخول يتم عبر Firebase Authentication؛ كلمات المرور لا تُخزَّن في النظام. ¦ Sign-in uses Firebase Authentication; passwords are not stored in the app.'],
+ b:['عدد المستخدمين حسب القسم يعطي صورة سريعة عن حجم الفريق وتوزيعه. ¦ User counts by department give a quick view of team size and mix.'],
+ d:['المستخدمون الديناميكيون في tf4_dyn_users والمحذوفون في tf4_deleted_users، والصلاحيات في tf4_user_perms. ¦ Dynamic users in tf4_dyn_users, deleted in tf4_deleted_users, permissions in tf4_user_perms.','CU.pages يحدد الصفحات المسموحة وتتحقق navigatePage منها. ¦ CU.pages lists allowed pages and navigatePage enforces it.']
+},
+'ops-perms': {
+ t:'إدارة الصلاحيات ¦ Permissions Manager', r:'renderPermissionsPage', perm:'ops (dept=ops)',
+ p:'تحديد الصفحات والإجراءات المتاحة لكل مستخدم خارج قسم التشغيل. ¦ Define pages and actions available to each non-operations user.',
+ f:['بطاقة لكل مستخدم تعرض عدد الصفحات أو الوضع الافتراضي. ¦ A card per user showing page count or Default.','تعديل صلاحيات مستخدم محدد. ¦ Edit permissions for a specific user.','للقسم ops فقط. ¦ Operations department only.'],
+ u:['هذه الصفحة للمسؤولين فقط؛ إن ظهرت رسالة غير مصرح فاطلب الصلاحية من مدير التشغيل. ¦ Admins only; if you see Access denied, ask the operations manager.'],
+ a:['راجع الصلاحيات دوريًا (ربع سنويًا) وبعد أي تغيير وظيفي. ¦ Review permissions periodically (quarterly) and after role changes.','الوضع الافتراضي يعني صلاحيات الدور الأصلية؛ التخصيص يلغيها. ¦ Default means the role defaults; a custom set overrides them.'],
+ b:['مخرجات الصلاحيات تفسّر لماذا لا يرى موظف بعض الأرقام في التقارير. ¦ Permissions explain why a user may not see certain figures in reports.'],
+ d:['getUserPerms(id) و tf4_user_perms؛ وتُطبَّق عبر canAction(page, action). ¦ getUserPerms(id) and tf4_user_perms, enforced via canAction(page, action).']
+},
+'sales-ops': {
+ t:'عملية البيع ¦ Sales Process (POS)', r:'renderSales → renderPOS', perm:'sales',
+ p:'تسجيل عملية بيع سريعة وإنشاء الفاتورة مباشرة. ¦ Record a quick sale and create the invoice immediately.',
+ f:['قائمة آخر العمليات (حتى 8 عمليات). ¦ Recent sales list (up to 8).','نموذج: اسم العميل، الجوال، البريد، الدورة (من الكتالوج بسعرها). ¦ Form: client name, mobile, email, course (from the catalog with price).','زر تأكيد البيع وإنشاء الفاتورة. ¦ Confirm sale and create invoice button.'],
+ u:['أدخل اسم العميل واختر الدورة ثم اضغط تأكيد البيع وإنشاء الفاتورة. ¦ Enter the client name, choose the course, then press Confirm sale and create invoice.','الحقول المعلَّمة بنجمة إلزامية. ¦ Fields marked with * are required.'],
+ a:['كل عملية بيع تنشئ فاتورة مالية؛ راقب الصلاحية لتفادي بيع غير مخوَّل. ¦ Each sale creates a financial invoice; control access to avoid unauthorised sales.'],
+ b:['العمليات تُغذّي الإيرادات والتحصيل ونسب تحقيق التارجت. ¦ Sales feed revenue, collection and target achievement.'],
+ d:['confirmSale() تنشئ سجلًا في DB.invoices وتُزامنه؛ الأسعار من getAllCourses() (الكتالوج + المخصص). ¦ confirmSale() creates a DB.invoices record and syncs it; prices come from getAllCourses() (catalog + custom).','مفاتيح التخزين: tf4_invoices، والمحذوف في tf4_deleted_invoices. ¦ Keys: tf4_invoices; deleted in tf4_deleted_invoices.']
+},
+'sales-leads': {
+ t:'متابعة العملاء (Leads) ¦ Lead Follow-up', r:'renderSales → renderLeadsList', perm:'sales',
+ p:'متابعة العملاء المحتملين عبر مراحل البيع حتى الإنجاز أو الخسارة. ¦ Track prospects through sales stages until won or lost.',
+ f:['قائمة العملاء المحتملين مع المرحلة. ¦ Leads list with stage.','زر + عميل جديد لإضافة عميل محتمل. ¦ + New client button to add a lead.','المراحل: جديد ← مؤهل ← عرض سعر ← تفاوض ← مُنجَز أو خسارة. ¦ Stages: New → Qualified → Quote → Negotiation → Won or Lost.'],
+ u:['أضف العميل المحتمل، وحدّث مرحلته بعد كل اتصال أو اجتماع. ¦ Add the lead and update its stage after each call or meeting.'],
+ a:['راجع العملاء الراكدين لإعادة التوزيع بين الموظفين. ¦ Review stalled leads for reassignment between staff.'],
+ b:['معدل التحويل = المُنجَز ÷ إجمالي العملاء المحتملين؛ يظهر في لوحة التشغيل. ¦ Conversion rate = Won ÷ total leads; shown on the operations dashboard.'],
+ d:['DB.leads؛ المحذوف في tf4_deleted_leads؛ openLeadModal() يفتح النموذج. ¦ DB.leads; deleted in tf4_deleted_leads; openLeadModal() opens the form.']
+},
+'sales-quotes': {
+ t:'عروض الأسعار ¦ Quotations', r:'renderSales → renderQuotes', perm:'sales',
+ p:'إنشاء عروض أسعار رسمية للعملاء وطباعتها. ¦ Create and print official client quotations.',
+ f:['زر + عرض سعر يفتح نموذجًا: العميل، عناية، الجوال، البريد، المندوب، التاريخ، شروط الدفع. ¦ + Quotation opens a form: client, attention, phone, email, salesperson, date, payment terms.','بنود: الدورة، الصلاحية، المدة، الكمية، السعر، الخصم، الإجمالي. ¦ Line items: course, validity, duration, quantity, price, discount, total.','ضريبة القيمة المضافة 15% تُضاف على الإجمالي، ثم الحفظ أو الحفظ والطباعة. ¦ 15% VAT is added to the total, then Save or Save & Print.','رقم العرض بصيغة QUO-سنة-شهر-رقم، والحالة الافتراضية مسودة. ¦ Quote number format QUO-YYYY-MM-number, default status Draft.'],
+ u:['اختر العميل من الدليل (أو اكتب اسمه)، أضف الدورات من الكتالوج ثم عدّل السعر أو الخصم عند الحاجة. ¦ Pick the client from the directory (or type the name), add courses from the catalog, adjust price or discount if needed.','استخدم حفظ وطباعة لإصدار نسخة PDF للعميل. ¦ Use Save & Print to produce a client-ready PDF.'],
+ a:['الحفظ مشروط ومؤكَّد من الخادم لمنع تكرار رقم العرض. ¦ Saving is conditional and server-confirmed to prevent duplicate quote numbers.','المندوب يظهر في العرض؛ تأكد أنه الموظف الصحيح. ¦ The salesperson appears on the quote; confirm it is the right employee.'],
+ b:['مؤشرات: عدد العروض، المقبول منها، معدل التحويل إلى فواتير، متوسط قيمة العرض. ¦ Metrics: number of quotes, accepted, conversion to invoices, average quote value.','الخصومات تؤثر على الهامش؛ راقب متوسط الخصم لكل مندوب. ¦ Discounts affect margin; monitor average discount per rep.'],
+ d:['buildQuoteObj() يجمع البنود: lineTotal = max(qty×price−discount, 0)، ثم gross وvat=round(gross×0.15,2) وnet. ¦ buildQuoteObj() sums lines: lineTotal = max(qty×price−discount, 0), then gross, vat=round(gross×0.15,2) and net.','الحفظ عبر _q67SaveFlow/_q67CreateQuote (كتابة شرطية)، والتخزين في tf4_quotes. ¦ Saving goes through _q67SaveFlow/_q67CreateQuote (conditional write), stored in tf4_quotes.']
+},
+'sales-invoices': {
+ t:'الفواتير ¦ Invoices', r:'renderSales → renderInvoicesTab', perm:'sales',
+ p:'إدارة الفواتير وتتبع المدفوع والمستحق. ¦ Manage invoices and track paid versus outstanding.',
+ f:['بطاقات: معلقة، معتمدة، مدفوعة، متأخرة. ¦ Cards: pending, approved, paid, overdue.','إجمالي ومدفوع ومستحق مع تفصيل قبل الضريبة والضريبة. ¦ Total, paid and outstanding with pre-VAT and VAT split.','فلاتر: الموظف، الحالة، الشهر، الدورة. ¦ Filters: employee, status, month, course.','+ فاتورة جديدة وتصدير Excel، وجدول: رقم الفاتورة، العميل، الدورة، المبلغ، المدفوع، الباقي، الاستحقاق، الحالة. ¦ + New invoice, Excel export, and a table: number, client, course, amount, paid, remaining, due date, status.'],
+ u:['أنشئ فاتورة جديدة أو حدّث المدفوع لتتغير الحالة. ¦ Create a new invoice or update the paid amount to change the status.','استخدم الفلاتر لإيجاد فواتير موظف أو شهر محدد ثم صدّر Excel. ¦ Use filters to find a staff member’s or month’s invoices then export Excel.'],
+ a:['الحالات: معلق، معتمد، مدفوع، متأخر؛ اعتمد الفواتير قبل التحصيل. ¦ Statuses: pending, approved, paid, overdue; approve invoices before collection.','الحذف يترك أثرًا في tf4_deleted_invoices لمنع عودة السجل عند المزامنة. ¦ Deletion leaves a tombstone in tf4_deleted_invoices so the record does not return on sync.'],
+ b:['الإيراد المعترف به = الفواتير قبل الضريبة؛ التحصيل = المدفوع. ¦ Recognised revenue = invoices pre-VAT; collection = paid amounts.','تتبّع المتأخر لقياس مخاطر التحصيل وأيام التحصيل. ¦ Track overdue to measure collection risk and days-to-collect.'],
+ d:['DB.invoices (amount, paid, status)، والمصدر لصفحات المالية والعملاء المفقودين والمستعادين. ¦ DB.invoices (amount, paid, status) is the source for Finance, lost and recovered clients.','التخزين tf4_invoices؛ الضريبة 15% محسوبة في الواجهة. ¦ Stored in tf4_invoices; 15% VAT is computed in the UI.']
+},
+'sales-daily': {
+ t:'نشاط اليوم ¦ Daily Activity', r:'renderDailyActivity', perm:'daily',
+ p:'تقرير يومي لكل موظف مع متابعة التارجت الشهري. ¦ Daily report per employee with monthly target tracking.',
+ f:['+ إضافة تقرير اليوم، تصدير، وتقرير الأداء. ¦ + Add today’s report, export, performance report.','بطاقة التارجت الشهري: المحقق، المتبقي، والمطلوب يوميًا. ¦ Monthly target card: achieved, remaining and required per day.','سجل التقارير لكل الفريق. ¦ Report history for the whole team.'],
+ u:['أضف تقرير يومك قبل نهاية الدوام ثم راجع نسبة تحقيق التارجت. ¦ Add your report before end of day, then check target achievement.'],
+ a:['حدّد التارجت الشهري في أهداف المبيعات الربعية؛ ويظهر الافتراضي إذا لم يُحدَّد. ¦ Set targets in Quarterly Sales Targets; a default appears if none is set.'],
+ b:['المطلوب يوميًا = المتبقي ÷ أيام العمل المتبقية؛ مؤشر مبكر للالتزام بالهدف. ¦ Required per day = remaining ÷ remaining working days; an early commitment indicator.'],
+ d:['tf4_daily و tf4_sales_targets؛ الإنجاز من الفواتير المدفوعة. ¦ tf4_daily and tf4_sales_targets; achievement computed from paid invoices.']
+},
+'sales-kpi': {
+ t:'مؤشرات قياس الأداء ¦ Performance KPIs', r:'renderSalesKPIPage', perm:'saleskpi',
+ p:'مؤشرات الفريق: عروض الأسعار والفواتير ونشاط اليوم ومتابعة العملاء. ¦ Team KPIs: quotations, invoices, daily activity and client follow-up.',
+ f:['اختيار فترة (من/إلى) وتصدير PDF. ¦ Date range (from/to) and PDF export.','بطاقات: إيراد الفريق، عروض الأسعار، المقبولة، معدل التحويل، الفواتير، المتابعات. ¦ Cards: team revenue, quotations, accepted, conversion rate, invoices, follow-ups.'],
+ u:['حدد تاريخ البداية والنهاية لتتحدث البطاقات فورًا. ¦ Set the start and end dates and the cards update instantly.','اضغط PDF لطباعة أو حفظ التقرير لاجتماع الفريق. ¦ Press PDF to print or save the report for the team meeting.'],
+ a:['تأكد أن الموظفين يسجلون العروض والاتصالات في النظام؛ المؤشرات تعتمد على التسجيل. ¦ Make sure staff record quotes and calls in the system; KPIs depend on logging.'],
+ b:['معدل التحويل الجماعي = المقبولة ÷ العروض؛ قارنه بين الفترات. ¦ Team conversion = accepted ÷ quotations; compare across periods.'],
+ d:['يُحسب مباشرة من lsQuotes والفواتير وtf4_sales_calls؛ لا تخزين إضافي. ¦ Computed live from lsQuotes, invoices and tf4_sales_calls; no extra storage.']
+},
+'sales-newclients': {
+ t:'العملاء الجدد ¦ New Clients', r:'renderNewClientsPage', perm:'newclients',
+ p:'قائمة العملاء المضافين حديثًا في فترة محددة. ¦ Clients added within a selected period.',
+ f:['إجمالي العملاء الجدد وجدول: الشركة، الموظف المسؤول، تاريخ الإضافة، المدينة، القطاع. ¦ Total new clients and a table: company, responsible employee, date added, city, sector.'],
+ u:['اختر الفترة لمراجعة العملاء الذين أضفتهم أو أضافهم فريقك. ¦ Pick the period to review clients you or your team added.'],
+ a:['جودة بيانات العميل (المدينة والقطاع) تُدخل عند إضافة العميل؛ راجعها دوريًا. ¦ Client data quality (city, sector) is entered when adding the client; review regularly.'],
+ b:['عدد العملاء الجدد مؤشر نمو القاعدة؛ قارنه بمعدل فقدان العملاء. ¦ New-client count is a base-growth metric; compare with churn.'],
+ d:['المصدر getClients() بلا أي تخزين إضافي. ¦ Source is getClients() with no extra storage.']
+},
+'sales-calls': {
+ t:'الاتصالات ¦ Sales Calls', r:'renderSalesCallsPage', perm:'salescalls',
+ p:'سجل مستقل لاتصالات المبيعات. ¦ Independent log of sales calls.',
+ f:['زر + تسجيل اتصال. ¦ + Log call button.','جدول: التاريخ، الوقت، الموظف، العميل، النوع، النتيجة، الملاحظات. ¦ Table: date, time, employee, client, type, outcome, notes.','إجمالي الفريق في النطاق المختار. ¦ Team total in the selected range.'],
+ u:['سجّل كل اتصال مع نتيجته وملاحظاتك لتسهيل المتابعة. ¦ Log every call with its outcome and notes to ease follow-up.'],
+ a:['الموظف يرى سجلاته؛ المسؤول يرى الفريق بحسب الصلاحية. ¦ Staff see their own logs; managers see the team depending on permissions.'],
+ b:['عدد الاتصالات ونتائجها يقيس النشاط قبل المبيعات؛ اربطه بمعدل التحويل. ¦ Call volume and outcomes measure pre-sales activity; relate to conversion.'],
+ d:['التخزين tf4_sales_calls (سجل فردي مستقل). ¦ Stored in tf4_sales_calls (independent per-record log).']
+},
+'sales-recovery': {
+ t:'العملاء المستعادون ¦ Recovered Clients', r:'renderClientRecoveryPage', perm:'recovery',
+ p:'عملاء عادوا للشراء بعد انقطاع. ¦ Clients who purchased again after a gap.',
+ f:['عدد عمليات الاستعادة في الفترة. ¦ Number of recoveries in the period.','جدول: العميل، الموظف (من الفاتورة)، فقدان منذ، تاريخ الاستعادة، رقم فاتورة الإثبات. ¦ Table: client, employee (from invoice), lost since, recovery date, proof invoice number.'],
+ u:['راجع القائمة لشكر العميل ومتابعة العلاقة. ¦ Review the list to thank the client and nurture the relationship.'],
+ a:['التقرير إجمالي فقط وغير قابل للإسناد لموظف حاليًا. ¦ The report is aggregate only and not attributable to an employee for now.'],
+ b:['معدل الاستعادة يقيس فعالية برامج إعادة التفعيل؛ وهو أرخص من اكتساب عميل جديد. ¦ Recovery rate measures reactivation effectiveness and is cheaper than acquiring new clients.'],
+ d:['يُحسب حيًّا من الفواتير الفعلية؛ لا كتابة ولا تخزين. ¦ Computed live from actual invoices; no writes or storage.']
+},
+'sales-lostclients': {
+ t:'العملاء المفقودون ¦ Lost Clients', r:'renderLostClientsPage', perm:'lostclients',
+ p:'عملاء لم تصدر لهم فاتورة منذ 90 يومًا فأكثر. ¦ Clients with no new invoice for 90+ days.',
+ f:['عدد العملاء المفقودين. ¦ Count of lost clients.','جدول: العميل، الموظف المسؤول، آخر فاتورة، أيام الانقطاع. ¦ Table: client, responsible employee, last invoice, days of gap.'],
+ u:['اتصل بالعملاء في القائمة بأولوية أيام الانقطاع. ¦ Call clients in the list prioritising days of gap.'],
+ a:['وزّع القائمة على الفريق للمتابعة واربطها بالمتابعة اليومية. ¦ Distribute the list to the team and tie it to daily follow-up.'],
+ b:['معدل الفقدان = المفقودون ÷ إجمالي العملاء النشطين؛ مؤشر مبكر لخطر الإيراد. ¦ Churn = lost ÷ active clients; an early revenue-risk indicator.'],
+ d:['قاعدة 90 يومًا محسوبة من آخر فاتورة؛ لا تخزين. ¦ 90-day rule computed from the last invoice; no storage.']
+},
+'sales-quarterly-targets': {
+ t:'أهداف المبيعات الربعية ¦ Quarterly Sales Targets', r:'renderQuarterlyTargetsPage', perm:'quarterlytargets',
+ p:'تحديد هدف مبيعات كل موظف لكل ربع، ويُستخدم في التقييم الربعي الرسمي. ¦ Set each employee’s quarterly sales target, used in the official quarterly evaluation.',
+ f:['اختيار الموظف والسنة والربع والهدف بالريال ثم حفظ الهدف. ¦ Choose employee, year, quarter and SAR target then Save target.','جدول الأهداف الحالية مع آخر تحديث ومن حدّثه. ¦ Table of current targets with last update and author.','هدف الزيارات الربعي لكل موظف. ¦ Quarterly visits target per employee.'],
+ u:['هذه الصفحة للمدير؛ الموظف يرى هدفه في نشاط اليوم. ¦ This page is for managers; staff see their target in Daily Activity.'],
+ a:['أي تعديل يسجَّل بالمستخدم والتاريخ؛ حدّد الأهداف قبل بداية الربع. ¦ Every change is logged with user and date; set targets before the quarter starts.'],
+ b:['الأهداف مرجع الحكم على الأداء؛ اجعلها SMART وقابلة للقياس. ¦ Targets are the performance benchmark; keep them SMART and measurable.'],
+ d:['التخزين tf4_quarterly_targets؛ يقرأه التقييم الربعي وأنشطة اليوم. ¦ Stored in tf4_quarterly_targets; read by quarterly evaluation and daily activity.']
+},
+'sales-quarterly-evaluation': {
+ t:'التقييم الربعي الرسمي ¦ Official Quarterly Evaluation', r:'renderQuarterlyEvaluationPage', perm:'quarterlyeval',
+ p:'نموذج تقييم أداء رسمي صادر عن إدارة الجودة. ¦ Official performance evaluation form issued by quality management.',
+ f:['اختيار الموظف والسنة والربع. ¦ Select employee, year and quarter.','تصدير Excel للنموذج المعبّأ. ¦ Export the filled form to Excel.'],
+ u:['اختر الموظف والربع لعرض التقييم ثم صدّره. ¦ Choose employee and quarter to view the evaluation then export it.'],
+ a:['تعتمد على الأهداف المسجلة؛ أكملها قبل التقييم. ¦ Depends on recorded targets; complete them before evaluating.'],
+ b:['يربط الإنجاز الفعلي بالهدف والسلوك؛ استخدمه في قرارات الحوافز. ¦ Links actual achievement to target and behaviour; use it for incentive decisions.'],
+ d:['يقرأ الفواتير والأهداف وسجل الأنشطة، ويصدّر عبر ExcelJS. ¦ Reads invoices, targets and activity logs; exports via ExcelJS.']
+},
+'trainers-list': {
+ t:'قائمة المدربين ¦ Trainers List', r:'renderTrainers', perm:'trainers',
+ p:'إدارة بيانات المدربين وأدائهم. ¦ Manage trainer records and performance.',
+ f:['زر + إضافة مدرب لإنشاء ملف المدرب. ¦ + Add trainer button creates a trainer profile.','بطاقات المدربين مع التقييم وعدد الجلسات. ¦ Trainer cards with rating and session counts.'],
+ u:['أضف المدرب ببياناته ولونه ثم اربطه بالجلسات التدريبية. ¦ Add the trainer with details and colour, then assign to training sessions.'],
+ a:['حذف المدرب يترك أثرًا في tf4_deleted_trainers؛ تأكد من عدم ارتباطه بجلسات قادمة. ¦ Deleting a trainer leaves a tombstone in tf4_deleted_trainers; make sure no upcoming sessions depend on them.'],
+ b:['قارن المدربين بعدد الجلسات ومعدل النجاح والتقييم. ¦ Compare trainers by sessions, pass rate and rating.'],
+ d:['DB.trainers والتحرير عبر editingTrainerId؛ الجلسات تشير للمدرب بالمعرّف. ¦ DB.trainers with editingTrainerId; sessions reference the trainer by id.']
+},
+'trainers-perf': {
+ t:'أداء المدربين ¦ Trainer Performance', r:'renderTrainers', perm:'trainers',
+ p:'متابعة أداء المدربين. ¦ Follow trainer performance.',
+ f:['التقييم، عدد الجلسات، ونتائج المتدربين. ¦ Rating, session count and trainee results.','التقرير التحليلي الكامل في تبويب أداء المدربين بالتقارير التنفيذية. ¦ The full analytic view is the Trainer performance tab in Executive Reports.'],
+ u:['افتح الصفحة لمراجعة مؤشرات مدربيك قبل جدولة جلسات جديدة. ¦ Open it to review your trainers before scheduling new sessions.'],
+ a:['استخدم النتائج في التقييم السنوي وتوزيع الجلسات. ¦ Use results for annual appraisal and session allocation.'],
+ b:['مؤشرات مقترحة: معدل النجاح لكل مدرب، متوسط التقييم، عدد المتدربين. ¦ Suggested metrics: pass rate per trainer, average rating, trainees taught.'],
+ d:['البيانات من DB.trainers وDB.sessions وDB.trainees. ¦ Data from DB.trainers, DB.sessions and DB.trainees.']
+},
+'training-courses': {
+ t:'الدورات ¦ Courses', r:'renderTraining → renderCoursesTab2', perm:'training',
+ p:'عرض الدورات حسب الفئة مع أعداد المسجَّلين. ¦ Courses by category with enrolment counts.',
+ f:['الدورات مجمّعة بالفئة ومعها عدد المتدربين لكل دورة. ¦ Courses grouped by category with trainees enrolled per course.','تشمل الدورات المخصصة المضافة من الكتالوج. ¦ Includes custom courses added in the catalog.'],
+ u:['راجع الدورات المتاحة ثم أنشئ جلسة لها من الجداول التدريبية. ¦ Review available courses then create a session from the Training Schedule.'],
+ a:['تعديل الدورات والأسعار يتم من كتالوج الدورات وليس هنا. ¦ Edit courses and prices in the Course Catalog, not here.'],
+ b:['الدورات الأكثر تسجيلًا تحدد أولويات الجدولة والتسويق. ¦ Most-enrolled courses drive scheduling and marketing priorities.'],
+ d:['getAllCourses() يدمج الكتالوج الثابت مع tf4_custom_courses. ¦ getAllCourses() merges the static catalog with tf4_custom_courses.']
+},
+'training-schedule': {
+ t:'الجداول التدريبية ¦ Training Schedule', r:'renderTraining → renderWeeklySchedule', perm:'training',
+ p:'جدول أسبوعي للجلسات التدريبية. ¦ Weekly calendar of training sessions.',
+ f:['تنقّل بين الأسابيع بالسهمين، وعدد الجلسات المجدولة. ¦ Navigate weeks with arrows; scheduled-session counter.','زر + إضافة جلسة (الدورة، المدرب، القاعة، الوقت). ¦ + Add session (course, trainer, room, time).','تصدير الجدول PDF؛ اليوم الحالي مُعلَّم بنقطة. ¦ PDF export; today is marked with a dot.'],
+ u:['اضغط إضافة جلسة، اختر الدورة والمدرب والقاعة والوقت ثم احفظ. ¦ Press Add session, choose course, trainer, room and time then save.','استخدم تصدير PDF لمشاركة الجدول. ¦ Use PDF export to share the schedule.'],
+ a:['القاعات تُدار من صفحة القاعات التدريبية؛ تأكد من إضافتها قبل الجدولة. ¦ Rooms are managed in Training Rooms; add them before scheduling.','الحذف يترك أثرًا في tf4_deleted_sessions. ¦ Deletion leaves a tombstone in tf4_deleted_sessions.'],
+ b:['نسبة إشغال القاعات والمدربين والجلسات القادمة مؤشرات لتخطيط الطاقة. ¦ Room/trainer utilisation and upcoming sessions support capacity planning.'],
+ d:['DB.sessions؛ openSessionModal() لإنشاء الجلسة؛ الأسبوع يُحسب من تاريخ الأحد. ¦ DB.sessions; openSessionModal() creates sessions; week computed from Sunday.']
+},
+'training-rooms': {
+ t:'القاعات التدريبية ¦ Training Rooms', r:'renderTrainingRooms', perm:'training-rooms',
+ p:'سجل القاعات التدريبية (إضافة، عرض، تعديل، إيقاف). ¦ Training rooms register (add, view, edit, retire).',
+ f:['إضافة قاعة بالاسم والنوع، مع منع تكرار الأسماء. ¦ Add a room by name and type; duplicate names are prevented.','تعديل اسم العرض وإيقاف القاعة أو إعادة تفعيلها. ¦ Edit display name; retire or reactivate a room.','الجدول يعرض كل القاعات ويظهر في اختيار قاعة الجلسة. ¦ The table lists all rooms and feeds the session room picker.'],
+ u:['أضف القاعة ثم اخترها عند إنشاء جلسة؛ أوقف القاعة غير المستخدمة بدل حذفها. ¦ Add the room then pick it when creating a session; retire unused rooms instead of deleting.'],
+ a:['الإضافة للقسمين ops وtraining بصلاحية add؛ لا يوجد حذف، فقط إيقاف. ¦ Adding is for ops and training with the add action; no delete, only retire.','الاسم والمعرّف وتاريخ الإنشاء ثابتة بعد الإنشاء بحسب قواعد Firebase. ¦ Name, id and creation date are immutable after creation per Firebase rules.'],
+ b:['عدد القاعات النشطة والمستخدمة يقيس الطاقة الاستيعابية. ¦ Active versus used rooms measure capacity.'],
+ d:['المسار trainingRooms في Firebase؛ المعرّف room- + SHA-256 للاسم بعد NFKC وlowercase. ¦ Firebase path trainingRooms; id = room- + SHA-256 of the NFKC lower-cased name.','قاعدة الكتابة: updatedAt = createdAt عند الإنشاء وأكبر عند التعديل؛ displayName وretired اختياريان. ¦ Write rule: updatedAt = createdAt on create, greater on update; displayName and retired optional.']
+},
+'training-certs': {
+ t:'الشهادات والبطاقات ¦ Certificates & Cards', r:'renderCertsPage', perm:'certs (صلاحية خاصة ¦ special permission)',
+ p:'إصدار شهادات وبطاقات المتدربين بالقوالب الرسمية مع رقم تسلسلي وQR للتحقق. ¦ Issue trainee certificates and cards with official templates, serial numbers and QR verification.',
+ f:['تبويبات: سجل الإصدارات، إصدار من جلسة تدريبية، استيراد ملف Excel، الدفعات المعتمدة، المصدّرون المعتمدون. ¦ Tabs: issuance log, issue from session, Excel import, approved batches, approved issuers.','فلتر الحالة (صالحة/ملغاة) وتحميل الوثائق المحددة. ¦ Status filter (valid/cancelled) and download of selected documents.','إعادة الطباعة تستخدم نفس الرقم التسلسلي دائمًا. ¦ Reprints always reuse the same serial number.'],
+ u:['أصدر الشهادات من الجلسة المنتهية أو استورد قائمة Excel، ثم حمّل الوثائق. ¦ Issue from a completed session or import an Excel list, then download the documents.'],
+ a:['الصفحة لها صلاحية مستقلة (_certCanView)؛ حدّد المصدّرين المعتمدين بعناية. ¦ The page has its own permission (_certCanView); choose approved issuers carefully.','الشهادة الملغاة تبقى في السجل؛ لا تحذف الأرقام التسلسلية. ¦ Cancelled certificates remain logged; never delete serial numbers.'],
+ b:['عدد الشهادات المصدرة حسب الدورة والفترة يربط التدريب بالإيراد. ¦ Certificates issued per course and period link training to revenue.','صلاحية الشهادة (مثلًا سنتان إذا لم تُحدد في الكتالوج). ¦ Certificate validity (e.g. two years default if not set in the catalog).'],
+ d:['السجل يُجلب من الخادم (يظهر تنبيه عند تعذّر التحميل)؛ القوالب والـQR تُولَّد في المتصفح بمكتبة QRCode. ¦ The register is fetched from the server (a warning shows if loading fails); templates and QR are generated in the browser with QRCode.','الدوال في ملحق _64 (renderCertsPage، _certCanView). ¦ Functions in the _64 module (renderCertsPage, _certCanView).']
+},
+'finance-dashboard': {
+ t:'لوحة التحكم المالية ¦ Finance Dashboard', r:'renderFinanceSystem', perm:'finance',
+ p:'الملخص التنفيذي المالي للشهر الحالي. ¦ Executive financial summary for the current month.',
+ f:['إجمالي الإيرادات (قبل الضريبة)، المصروفات، صافي الربح، نسبة الربح. ¦ Total revenue (pre-VAT), expenses, net profit, profit margin.','مقارنة مع الشهر السابق ورسم الأداء 6 أشهر. ¦ Comparison with the previous month and a 6-month chart.','أكبر بنود المصروفات وتوصيات مالية (مثل تنبيه الربح أقل من 20%). ¦ Top expense items and financial recommendations (e.g. alert when profit is below 20%).'],
+ u:['راجع الأرقام وتوصيات اللوحة، ثم انتقل للتبويبات الأخرى للتفصيل. ¦ Review the figures and recommendations, then use the other tabs for detail.'],
+ a:['صلاحية المالية حساسة؛ امنحها للمخوّلين فقط. ¦ Finance access is sensitive; grant to authorised staff only.'],
+ b:['راقب هامش الربح والاتجاه الشهري؛ دون 20% يستدعي مراجعة التسعير أو المصروفات. ¦ Watch margin and monthly trend; below 20% warrants a pricing or cost review.'],
+ d:['_finSubPage من activeChild؛ الإيراد من DB.invoices والمصروفات من tf4_finance. ¦ _finSubPage derives from activeChild; revenue from DB.invoices, expenses from tf4_finance.']
+},
+'finance-income': {
+ t:'الإيرادات ¦ Revenue', r:'renderFinanceSystem (income)', perm:'finance',
+ p:'سجل كل الفواتير المدفوعة والمستحقة. ¦ Register of all paid and outstanding invoices.',
+ f:['+ إضافة إيراد وفلاتر الشهر والسنة والتواريخ وموظف المبيعات. ¦ + Add revenue and filters by month, year, dates and salesperson.','الإجمالي والمدفوع والمستحق مع الضريبة 15%. ¦ Total, paid and outstanding with 15% VAT.'],
+ u:['سجّل الإيراد وحدّد الفترة لمراجعة العمليات. ¦ Record revenue and set the period to review transactions.'],
+ a:['الإيرادات تأتي من الفواتير؛ تجنب إدخال يدوي مكرر. ¦ Revenue comes from invoices; avoid duplicate manual entries.'],
+ b:['افصل قبل/بعد الضريبة عند المقارنة؛ الإيراد المعترف به قبل الضريبة. ¦ Separate pre/post VAT when comparing; recognised revenue is pre-VAT.'],
+ d:['tf4_finance والمحذوف tf4_deleted_fin. ¦ tf4_finance; deleted in tf4_deleted_fin.']
+},
+'finance-expenses': {
+ t:'المصروفات ¦ Expenses', r:'renderFinanceSystem (expenses)', perm:'finance',
+ p:'تسجيل المصروفات وتصنيفها. ¦ Record and categorise expenses.',
+ f:['+ إضافة مصروف وفلاتر الفترة. ¦ + Add expense and period filters.','جدول: التاريخ، الفئة، الوصف، المبلغ، إجراء. ¦ Table: date, category, description, amount, action.'],
+ u:['سجّل المصروف بفئته ووصفه ومبلغه في يوم حدوثه. ¦ Record each expense with category, description and amount on the day it occurs.'],
+ a:['راجع المصروفات الكبيرة دوريًا؛ الحذف يترك أثرًا. ¦ Review large expenses regularly; deletions leave an audit trail.'],
+ b:['توزيع المصروفات بالفئة يكشف مراكز التكلفة الأكبر. ¦ Expense mix by category reveals the largest cost centres.'],
+ d:['tf4_finance (type expense) والمحذوف tf4_deleted_fin. ¦ tf4_finance (type expense); deleted in tf4_deleted_fin.']
+},
+'finance-monthly': {
+ t:'التقرير الشهري ¦ Monthly Report', r:'renderFinanceSystem (monthly)', perm:'finance',
+ p:'تقرير مالي شهري بالإيراد والمصروف والربح. ¦ Monthly report of revenue, expenses and profit.',
+ f:['الإجماليات وصافي الربح. ¦ Totals and net profit.','تفصيل الإيرادات وتفصيل المصروفات. ¦ Revenue breakdown and expense breakdown.'],
+ u:['اختر الشهر لمراجعة الإيرادات والمصروفات وصافي الربح. ¦ Select the month to review revenue, expenses and net profit.','راجع تفصيل الإيرادات والمصروفات لاكتشاف أي بند غير معتاد قبل اعتماد التقرير. ¦ Check the revenue and expense breakdowns for unusual items before approving the report.'],
+ a:['أغلق الشهر بعد مراجعة المصروفات المعلّقة. ¦ Close the month after reviewing pending expenses.'],
+ b:['قارن شهرًا بشهر لتقدير الاتجاه والموسمية. ¦ Compare month over month for trend and seasonality.'],
+ d:['يُحسب من الفواتير وtf4_finance للشهر المختار. ¦ Computed from invoices and tf4_finance for the chosen month.']
+},
+'finance-quarterly': {
+ t:'التقرير الربع سنوي ¦ Quarterly Report', r:'renderFinanceSystem (quarterly)', perm:'finance',
+ p:'تقرير ربع سنوي مع معدل النمو. ¦ Quarterly report with growth rate.',
+ f:['أزرار Q1–Q4 وإيراد/مصروفات/ربح الربع. ¦ Q1–Q4 buttons and quarter revenue/expenses/profit.','جدول الأشهر الثلاثة ونسبة الربح ومعدل النمو. ¦ Three-month table, profit margin and growth rate.'],
+ u:['اختر الربع (Q1–Q4) من الأزرار أعلى الصفحة لعرض أرقامه. ¦ Pick the quarter (Q1–Q4) from the buttons at the top to view its figures.','قارن الأشهر الثلاثة في الجدول لمعرفة أي شهر رفع الربح أو خفضه. ¦ Compare the three months in the table to see which month lifted or dragged profit.'],
+ a:['استخدمه لتقارير الإدارة العليا. ¦ Use it for senior-management reports.'],
+ b:['معدل النمو يقارن الربع بما قبله؛ مؤشر استراتيجي. ¦ Growth rate compares the quarter to the previous one; a strategic indicator.'],
+ d:['تجميع ثلاثة أشهر من نفس مصادر التقرير الشهري. ¦ Aggregates three months from the same sources as the monthly report.']
+},
+'finance-statement': {
+ t:'كشف حساب عميل ¦ Client Statement', r:'renderFinanceSystem (statement)', perm:'finance',
+ p:'كشف حساب لعميل واحد. ¦ Account statement for a single client.',
+ f:['اختيار العميل والفترة (الشهر الحالي/الماضي/هذا العام/الكل). ¦ Pick client and period (this month/last month/this year/all).','يعرض فواتير العميل والمدفوع والمتبقي. ¦ Shows the client’s invoices, paid and balance.'],
+ u:['اختر العميل ثم الفترة، واطبع الكشف عند مطالبة العميل. ¦ Choose client and period and print when the client queries a balance.'],
+ a:['الكشف يحمل بيانات مالية حساسة؛ شاركه عبر قناة رسمية. ¦ The statement contains sensitive financial data; share via an official channel.'],
+ b:['رصيد العميل وعمر الدين أساسيان لسياسة الائتمان. ¦ Client balance and debt age underpin credit policy.'],
+ d:['تجميع DB.invoices بحسب اسم العميل؛ اتساق اسم العميل ضروري لدقة الكشف. ¦ Aggregates DB.invoices by client name; consistent client names are essential for accuracy.']
+},
+'finance-targets': {
+ t:'تقرير التارجت ¦ Target Report', r:'renderFinanceSystem (targets)', perm:'finance',
+ p:'مقارنة المبيعات المحققة بالتارجت لكل موظف. ¦ Achieved sales versus target per employee.',
+ f:['فلاتر الشهر والسنة والموظف والتواريخ. ¦ Month, year, employee and date filters.','التارجت الإجمالي، المبيعات المحققة، المحصّل، ونسبة التحقيق. ¦ Total target, achieved sales, collected amount and achievement %.','تصدير Excel وطباعة تقرير للإدارة العليا. ¦ Excel export and a printable senior-management report.'],
+ u:['اختر الفترة وصدّر Excel أو اطبع التقرير. ¦ Pick the period and export to Excel or print.'],
+ a:['الأهداف تُحدَّد في أهداف المبيعات الربعية. ¦ Targets are set in Quarterly Sales Targets.'],
+ b:['نسبة تحقيق الفريق مؤشر رئيسي لتقييم الحوافز؛ قارن المحقق بالمحصّل. ¦ Team achievement % is key for incentive evaluation; compare achieved with collected.'],
+ d:['tf4_sales_targets والفواتير؛ تصدير عبر ExcelJS. ¦ tf4_sales_targets and invoices; export via ExcelJS.']
+},
+'finance-payments': {
+ t:'المدفوعات ¦ Payments', r:'renderFinanceSystem (payments)', perm:'finance',
+ p:'متابعة المدفوعات المحصّلة. ¦ Follow collected payments.',
+ f:['يعرض الملخص التنفيذي للمدفوعات والإيرادات. ¦ Shows the executive summary of payments and revenue.','المقارنة مع الشهر السابق ورسم 6 أشهر. ¦ Comparison with the previous month and a 6-month chart.'],
+ u:['راجع المحصّل وغير المحصّل وتابع العملاء المتأخرين. ¦ Review collected versus uncollected and chase late clients.'],
+ a:['اربط تنبيهات الدفع المتأخر في الإعدادات بهذه المتابعة. ¦ Tie the late-payment alerts in Settings to this follow-up.'],
+ b:['نسبة التحصيل = المدفوع ÷ المفوتر؛ مؤشر سيولة. ¦ Collection ratio = paid ÷ invoiced; a liquidity indicator.'],
+ d:['يعرض نفس لوحة التحكم المالية حاليًا (نفس المصدر). ¦ Currently renders the finance dashboard view (same source).']
+},
+'prom': {
+ t:'سجل المتدربين — {PROG} ¦ Trainees Register — {PROG}', r:'renderPromPage', perm:'prom_*',
+ p:'سجل متدربي برنامج {PROG} بالأعمدة الرسمية للنتائج والشهادات. ¦ Trainee register for {PROG} with official result and certificate columns.',
+ f:['أزرار: رفع Excel، + إضافة متدرب، تصدير CSV، وبحث. ¦ Buttons: Upload Excel, + Add trainee, Export CSV, and search.','أعمدة: SR NO، التاريخ، الوقت، رقم الإقامة، الاسم، الشركة، الوظيفة، الجنسية، المحاولة، النتيجة، النسبة، رقم الشهادة. ¦ Columns: SR NO, date, time, Iqama number, name, company, job title, nationality, attempt, result, score %, certificate number.','حذف المحدد، حذف كل النتائج، تصفير القسم، وسجلات قابلة للاسترجاع (تجريبي) مع التحقق من Firebase. ¦ Delete selected, delete all results, reset section, and recoverable records (pilot) with Firebase check.'],
+ u:['أضف المتدرب يدويًا أو ارفع ملف Excel، ثم ابحث وصدّر CSV عند الحاجة. ¦ Add trainees manually or upload Excel, then search and export CSV when needed.','تحقق من الملف قبل الرفع (الأعمدة والتواريخ). ¦ Check the file (columns, dates) before uploading.'],
+ a:['أزرار الحذف وتصفير القسم خطرة؛ قيّد صلاحيتها وخذ نسخة تصدير قبل استخدامها. ¦ Delete and reset buttons are destructive; restrict them and export a copy first.','السجلات المحذوفة بالصيغة الجديدة يمكن استرجاعها من القسم التجريبي. ¦ Records deleted in the new format can be restored from the pilot section.'],
+ b:['مؤشرات: إجمالي السجلات، سجلات هذا الشهر، عدد الشركات، معدل النجاح من النتيجة والنسبة. ¦ Metrics: total records, this month, companies, pass rate from result and score.','الشركات الأكثر إرسالًا للمتدربين فرصة لعروض مستهدفة. ¦ Companies sending most trainees are targets for tailored offers.'],
+ d:['كل برنامج صفحة prom_* بمفاتيح tf4_prom_<page> ومحذوفاته tf4_prom_deleted_<page> والمخفي tf4_prom_hidden_ والتعديلات tf4_prom_overrides_. ¦ Each program is a prom_* page with keys tf4_prom_<page>, tf4_prom_deleted_<page>, tf4_prom_hidden_ and tf4_prom_overrides_.','الأقسام المخصصة (_secIsCustom) تستخدم نفس الدالة renderPromPage. ¦ Custom sections (_secIsCustom) reuse renderPromPage.']
+},
+'trainees': {
+ t:'المتدربون ¦ Trainees', r:'renderTrainees', perm:'trainees',
+ p:'متابعة المتدربين النشطين والخريجين. ¦ Follow active trainees and graduates.',
+ f:['+ إضافة متدرب، وتبويب نشطون/خريجون مع الأعداد. ¦ + Add trainee and Active/Graduates tabs with counts.','فلاتر: الشهر، السنة، البرنامج. ¦ Filters: month, year, program.','إجراء تخريج 🎓 وحذف. ¦ Graduate 🎓 and delete actions.'],
+ u:['أضف المتدرب ثم اضغط تخريج عند إتمام الدورة. ¦ Add the trainee, then press Graduate when the course completes.'],
+ a:['الحذف نهائي من الواجهة؛ راجع قبل التنفيذ. ¦ Deletion is final from the UI; double-check before doing it.'],
+ b:['نسبة الخريجين من الإجمالي مؤشر إتمام الدورات. ¦ Graduates ÷ total indicates course completion.'],
+ d:['DB.trainees وtf4_trainee_profiles؛ حالات: نشط / خريج. ¦ DB.trainees and tf4_trainee_profiles; statuses: active / graduate.']
+},
+'catalog-main': {
+ t:'كتالوج الدورات والأسعار ¦ Course Catalog & Prices', r:'renderCatalog', perm:'catalog',
+ p:'المرجع الرسمي للدورات وأسعارها وصلاحية شهاداتها. ¦ The official reference for courses, prices and certificate validity.',
+ f:['بطاقات الفئات: TEST، TRAINING، SAFETY، WPR، FIRST AID & BLS، OSHA، Development مع عدد الدورات. ¦ Category cards: TEST, TRAINING, SAFETY, WPR, FIRST AID & BLS, OSHA, Development with course counts.','+ إضافة دورة وتصدير CSV وتعديل/حذف لكل دورة. ¦ + Add course, CSV export, edit/delete per course.','أعمدة: #، الاسم، الساعات، المدة، صلاحية الشهادة، السعر (ريال). ¦ Columns: #, name, hours, duration, certificate validity, price (SAR).'],
+ u:['ابحث عن الدورة وراجع سعرها ومدتها قبل إعداد عرض السعر. ¦ Find the course and check its price and duration before quoting.'],
+ a:['تغيير السعر يؤثر على عروض الأسعار الجديدة؛ العروض القديمة لا تتغير. ¦ A price change affects new quotes; old quotes do not change.','احرص على اتساق أسماء الدورات مع الشهادات والفواتير. ¦ Keep course names consistent with certificates and invoices.'],
+ b:['حلّل هيكل الأسعار حسب الفئة، وقارن الأسعار بالسوق ومتوسط الخصم الممنوح. ¦ Analyse price structure by category and compare with market and average discounts given.'],
+ d:['الكتالوج ثابت في الكود (TUV_CATEGORIES) مع دورات مخصصة في tf4_custom_courses؛ تُقرأ عبر getAllCourses()/_allCourses(). ¦ The base catalog is static in code (TUV_CATEGORIES) plus custom courses in tf4_custom_courses; read via getAllCourses()/_allCourses().']
+},
+'clients-main': {
+ t:'عملاء المعهد ¦ Institute Clients', r:'renderClients', perm:'clients',
+ p:'قاعدة بيانات الشركات والعملاء وجهات الاتصال. ¦ Database of companies, clients and contacts.',
+ f:['بطاقات: إجمالي العملاء، المدن، القطاعات، لديهم دورات. ¦ Cards: total clients, cities, sectors, with courses.','+ إضافة عميل، فلتر المدينة، بحث، تصدير CSV، رفع Excel، تحميل القالب. ¦ + Add client, city filter, search, CSV export, Excel upload, template download.','جدول: الشركة، اسم الموظف، الهاتف، البريد، المدينة، القطاع، إجراء. ¦ Table: company, contact name, phone, email, city, sector, action.'],
+ u:['أضف العميل أو استورده من Excel بالقالب، وستجده في عروض الأسعار والفواتير. ¦ Add the client or import from the Excel template; it will be available in quotes and invoices.'],
+ a:['راجع التكرارات (اسم الشركة نفسه بجهتي اتصال)؛ الدمج يتم يدويًا. ¦ Check duplicates (same company with two contacts); merging is manual.','الحذف يترك أثرًا في tf4_deleted_clients. ¦ Deletion leaves a tombstone in tf4_deleted_clients.'],
+ b:['التوزيع حسب المدينة والقطاع يوجّه الحملات؛ نسبة العملاء الذين لديهم دورات تقيس الاختراق. ¦ City/sector distribution guides campaigns; the share with courses measures penetration.'],
+ d:['getClients() يقرأ tf4_clients؛ يُعرّف الحقول REQUIRED_CLIENT_FIELDS؛ المعرّف CLT-<timestamp>. ¦ getClients() reads tf4_clients; fields in REQUIRED_CLIENT_FIELDS; id format CLT-<timestamp>.']
+},
+'generic': {
+ t:'هذه الصفحة ¦ This page', r:'—', perm:'—',
+ p:'لا يوجد دليل مفصّل لهذه الصفحة بعد. ¦ No detailed guide exists for this page yet.',
+ f:['استخدم القائمة الجانبية للتنقل. ¦ Use the sidebar to navigate.'], u:['راجع عناوين الصفحة وأزرارها. ¦ Review the page headings and buttons.'], a:['الصلاحيات من إدارة الصلاحيات. ¦ Permissions are managed in Permissions Manager.'], b:['—'], d:['—']
+}
+};
+
+/* ===== TrainFlow Guide engine (page guide window, 4 perspectives) ===== */
+(function(){
+  'use strict';
+  var D = window.TF_GUIDE_DATA || {};
+  var PERSP = [
+    {k:'d', ic:'👨‍💻', ar:'المطوّر', en:'Developer'},
+    {k:'u', ic:'👤', ar:'المستخدم العادي', en:'Regular user'},
+    {k:'a', ic:'🛡️', ar:'مدير النظام', en:'System admin'},
+    {k:'b', ic:'📊', ar:'محلل الأعمال', en:'Business analyst'}
+  ];
+  var curTab = 'u';
+
+  function ar(){ try{ return (typeof isAR==='function') ? isAR() : true; }catch(e){ return true; } }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function pick(s, prog){
+    var parts = String(s).split(' ¦ ');
+    var t = ar() ? parts[0] : (parts[1] || parts[0]);
+    t = t.trim();
+    if(prog) t = t.replace(/\{PROG\}/g, prog);
+    return t;
+  }
+  function navInfo(){
+    var pg = (typeof activePage!=='undefined') ? activePage : '';
+    var ck = (typeof currentChildKey!=='undefined' && currentChildKey) ? currentChildKey : ((typeof activeChild!=='undefined') ? activeChild : '');
+    var found = null, byPage = null;
+    try{
+      (NAV||[]).forEach(function(g){ (g.children||[]).forEach(function(c){
+        if(c.key===ck && c.page===pg) found = {g:g,c:c};
+        if(!byPage && c.page===pg) byPage = {g:g,c:c};
+      });});
+    }catch(e){}
+    return {page:pg, child:(found?ck:''), info:(found||byPage)};
+  }
+  function resolveKey(){
+    var n = navInfo();
+    if(n.child && D[n.child]) return {key:n.child, n:n};
+    var pg = n.page;
+    var custom = false;
+    try{ custom = (typeof _secIsCustom==='function') && _secIsCustom(pg); }catch(e){}
+    if(/^prom_/.test(pg) || custom) return {key:'prom', n:n};
+    var m = {ops:'ops-reports',sales:'sales-ops',trainers:'trainers-list',training:'training-schedule',certs:'training-certs',finance:'finance-dashboard',trainees:'trainees',catalog:'catalog-main',users:'ops-users',salesperf:'ops-perf',daily:'sales-daily',saleskpi:'sales-kpi',newclients:'sales-newclients',salescalls:'sales-calls',recovery:'sales-recovery',lostclients:'sales-lostclients',quarterlytargets:'sales-quarterly-targets',quarterlyeval:'sales-quarterly-evaluation',clients:'clients-main',reports:'ops-reports',perms:'ops-perms'};
+    var k = m[pg];
+    return {key:(k && D[k]) ? k : 'generic', n:n};
+  }
+  function progName(n){
+    try{ if(n.info && n.info.c && n.info.c.label) return n.info.c.label; }catch(e){}
+    var t = document.querySelector('#page-'+n.page+' .page-title');
+    return t ? t.textContent.trim() : '';
+  }
+  function list(items, prog){
+    if(!items || !items.length) return '';
+    return '<ul>' + items.map(function(x){ return '<li>'+esc(pick(x,prog))+'</li>'; }).join('') + '</ul>';
+  }
+  function techBlock(R, g){
+    var n = R.n, rows = [];
+    rows.push([ar()?'معرّف الصفحة':'Page id', 'page-'+(n.page||'—')]);
+    rows.push([ar()?'عنصر القائمة':'Sidebar item', n.child || '—']);
+    rows.push([ar()?'دالة العرض':'Render function', g.r || '—']);
+    rows.push([ar()?'مفتاح الصلاحية':'Permission key', g.perm || '—']);
+    return '<div class="tfg-tech">' + rows.map(function(r){
+      return '<div><span>'+esc(r[0])+'</span><code>'+esc(r[1])+'</code></div>';
+    }).join('') + '</div>';
+  }
+  function adminBlock(){
+    var cu = (typeof CU!=='undefined') ? CU : null;
+    if(!cu) return '';
+    var can = '—';
+    try{ var pg = navInfo().page; can = (cu.pages && cu.pages.indexOf(pg)>=0) ? (ar()?'نعم':'Yes') : (ar()?'لا':'No'); }catch(e){}
+    var rows = [
+      [ar()?'المستخدم الحالي':'Current user', cu.name || '—'],
+      [ar()?'الدور':'Role', cu.role || '—'],
+      [ar()?'القسم':'Department', cu.dept || '—'],
+      [ar()?'لديه الصلاحية لهذه الصفحة':'Has access to this page', can]
+    ];
+    return '<div class="tfg-tech">' + rows.map(function(r){
+      return '<div><span>'+esc(r[0])+'</span><code>'+esc(r[1])+'</code></div>';
+    }).join('') + '</div>';
+  }
+  function render(){
+    var ov = document.getElementById('tfGuideOv');
+    if(!ov) return;
+    var R = resolveKey(), g = D[R.key] || D.generic;
+    var prog = (R.key==='prom') ? progName(R.n) : '';
+    var A = ar();
+    ov.setAttribute('dir', A ? 'rtl' : 'ltr');
+    var tabs = PERSP.map(function(p){
+      return '<button type="button" role="tab" class="tfg-tab'+(p.k===curTab?' on':'')+'" aria-selected="'+(p.k===curTab)+'" data-k="'+p.k+'"><span>'+p.ic+'</span> '+esc(A?p.ar:p.en)+'</button>';
+    }).join('');
+    var body = '';
+    if(curTab==='d') body = techBlock(R,g);
+    if(curTab==='a') body = adminBlock();
+    body += list(g[curTab], prog);
+    var feat = list(g.f, prog);
+    ov.querySelector('.tfg-box').innerHTML =
+      '<div class="tfg-head"><div><div class="tfg-eyebrow">📖 '+esc(A?'دليل الصفحة':'Page guide')+'</div><h2>'+esc(pick(g.t,prog))+'</h2></div>'+
+      '<button type="button" class="tfg-x" aria-label="'+esc(A?'إغلاق':'Close')+'">✕</button></div>'+
+      '<div class="tfg-scroll">'+
+        '<p class="tfg-purpose">'+esc(pick(g.p,prog))+'</p>'+
+        '<details class="tfg-feat" open><summary>'+esc(A?'مزايا الصفحة':'Page features')+'</summary>'+feat+'</details>'+
+        '<div class="tfg-tabs" role="tablist">'+tabs+'</div>'+
+        '<div class="tfg-pane" role="tabpanel">'+body+'</div>'+
+      '</div>';
+  }
+  function close(){
+    var ov = document.getElementById('tfGuideOv');
+    if(ov){ ov.remove(); }
+    document.removeEventListener('keydown', onKey, true);
+    var b = document.getElementById('tfGuideBtn'); if(b){ try{ b.focus(); }catch(e){} }
+  }
+  function onKey(e){ if(e.key==='Escape'){ e.stopPropagation(); close(); } }
+  function open(){
+    if(document.getElementById('tfGuideOv')) return;
+    var ov = document.createElement('div');
+    ov.id = 'tfGuideOv';
+    ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+    ov.innerHTML = '<div class="tfg-box"></div>';
+    ov.addEventListener('mousedown', function(e){ if(e.target===ov) close(); });
+    ov.addEventListener('click', function(e){
+      var t = e.target.closest ? e.target.closest('.tfg-tab,.tfg-x') : null;
+      if(!t) return;
+      if(t.classList.contains('tfg-x')){ close(); return; }
+      curTab = t.getAttribute('data-k'); render();
+      var sc = ov.querySelector('.tfg-scroll'); if(sc) sc.scrollTop = 0;
+    });
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', onKey, true);
+    render();
+    var x = ov.querySelector('.tfg-x'); if(x) try{ x.focus(); }catch(e){}
+  }
+  function label(){
+    var b = document.getElementById('tfGuideBtn');
+    if(b){ b.querySelector('.tfg-lbl').textContent = ar() ? 'الدليل' : 'Guide'; b.title = ar() ? 'دليل شرح هذه الصفحة' : 'Explain this page'; }
+    if(document.getElementById('tfGuideOv')) render();
+  }
+  function install(){
+    if(document.getElementById('tfGuideBtn')) return;
+    var anchor = document.getElementById('langToggleBtn');
+    if(!anchor || !anchor.parentNode) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'tfGuideBtn'; b.className = 'tfg-btn';
+    b.innerHTML = '<span>📖</span> <span class="tfg-lbl"></span>';
+    b.addEventListener('click', open);
+    anchor.parentNode.insertBefore(b, anchor);
+    label();
+    if(typeof window.toggleLang === 'function' && !window.toggleLang._tfg){
+      var o = window.toggleLang;
+      window.toggleLang = function(){ var r = o.apply(this, arguments); try{ label(); }catch(e){} return r; };
+      window.toggleLang._tfg = true;
+    }
+  }
+  window.tfGuideOpen = open;
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', install); else install();
+})();
 </script>
 </body>
 </html>
