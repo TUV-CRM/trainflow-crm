@@ -4407,7 +4407,7 @@ function renderSales(){
   window._quoteFormOpen = false; // Form closed
   const pg = document.getElementById('page-sales');
   const tab = getSalesTab();
-  const subLabel = tab==='pos'?'عملية البيع':tab==='pipeline'?'Pipeline':tab==='leads'?'متابعة العملاء':'عروض الأسعار';
+  const subLabel = tab==='pos'?'عملية البيع':tab==='pipeline'?'Pipeline':tab==='leads'?'متابعة العملاء':tab==='invoices'?'الفواتير':'عروض الأسعار';
 
   pg.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
