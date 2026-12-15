@@ -421,6 +421,7 @@ input[type=date].fc{color-scheme:dark}
       <div id="page-quarterlytargets" class="page"></div>
       <div id="page-quarterlyeval" class="page"></div>
       <div id="page-clients" class="page"></div>
+      <div id="page-hr" class="page"></div>
     <div class="page" id="page-reports"></div>
     <div class="page" id="page-perms"></div>
     </div>
@@ -1775,6 +1776,8 @@ let DB = {
   invoices: ls('invoices',[]),
   sessions: ls('sessions',[]),
      trainers: ls('trainers',[]),
+   hrPeople: ls('hrPeople',[]), hrDepartments: ls('hrDepartments',[]), hrJobTitles: ls('hrJobTitles',[]),
+   hrContracts: ls('hrContracts',[]), hrDocuments: ls('hrDocuments',[]), hrAuditLog: ls('hrAuditLog',[]),
    trainees: ls('trainees',[{id:'tn1',name:'سعد المطيري',company:'أرامكو',course:'OSHA 30 Hrs. General Industry',phone:'+966502222222',start:'2025-06-01',status:'نشط'},{id:'tn2',name:'نورة العتيبي',company:'سابك',course:'BLS – Saudi Heart Association',phone:'+966503333333',start:'2025-05-15',status:'خريج'},{id:'tn3',name:'محمد الغامدي',company:'NEOM',course:'Fire Watch Training (5 Cards + 1 Certificate)',phone:'+966504444444',start:'2025-06-10',status:'نشط'}]),
 };
 
@@ -1788,6 +1791,8 @@ function saveLocal(){
   ss('sessions',DB.sessions);
   ss('trainers',DB.trainers);
   ss('trainees',DB.trainees);
+  ss('hrPeople',DB.hrPeople||[]); ss('hrDepartments',DB.hrDepartments||[]); ss('hrJobTitles',DB.hrJobTitles||[]);
+  ss('hrContracts',DB.hrContracts||[]); ss('hrDocuments',DB.hrDocuments||[]); ss('hrAuditLog',DB.hrAuditLog||[]);
 }
 
 // ── Gist sync ──
@@ -1943,6 +1948,12 @@ async function save(){
       courseSections:  _secMergeRegistry(remote),          // _38: dynamic course sections registry
       deletedCourseSections: _secMergedTombs(remote),
       sectionTrainees: _secBuildTrainees(remote, safePromField), // _38: trainees of added sections, keyed by sectionId
+      hrPeople:        mergeArrays(DB.hrPeople||[], remote.hrPeople, []),
+      hrDepartments:   mergeArrays(DB.hrDepartments||[], remote.hrDepartments, []),
+      hrJobTitles:     mergeArrays(DB.hrJobTitles||[], remote.hrJobTitles, []),
+      hrContracts:     mergeArrays(DB.hrContracts||[], remote.hrContracts, []),
+      hrDocuments:     mergeArrays(DB.hrDocuments||[], remote.hrDocuments, []),
+      hrAuditLog:      mergeArrays(DB.hrAuditLog||[], remote.hrAuditLog, []),
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2331,6 +2342,10 @@ async function loadFromGist(){
       ss('trainers', DB.trainers);
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
+    // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog'].forEach(function(k){
+      if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
+    });
     if(data.sessionTraining){
       Object.keys(data.sessionTraining).forEach(function(k){
         localStorage.setItem(k, JSON.stringify(data.sessionTraining[k]));
@@ -2421,6 +2436,7 @@ const UI = {
       trainees:{label:'المتدربون',children:{active:'المتدربون النشطون',grads:'الخريجون'}},
       catalog:{label:'كتالوج الدورات',children:{main:'الدورات والأسعار'}},
       clients:{label:'عملاء المعهد',children:{main:'قائمة العملاء'}},
+      hr:{label:'الموارد البشرية',children:{dashboard:'لوحة HR',people:'الموظفون والمتعاونون',org:'الأقسام والوظائف',contracts:'العقود',documents:'المستندات والاعتمادات'}},
     },
     save:'حفظ', cancel:'إلغاء', delete:'حذف', edit:'تعديل', add:'إضافة',
     search:'بحث في النظام...', newBtn:'+ جديد',
@@ -2460,6 +2476,7 @@ const UI = {
       trainees:{label:'Trainees',children:{active:'Active Trainees',grads:'Graduates'}},
       catalog:{label:'Course Catalog',children:{main:'Courses & Pricing'}},
       clients:{label:'Institute Clients',children:{main:'Client List'}},
+      hr:{label:'Human Resources',children:{dashboard:'HR Dashboard',people:'People',org:'Org & Jobs',contracts:'Contracts',documents:'Documents'}},
     },
     save:'Save', cancel:'Cancel', delete:'Delete', edit:'Edit', add:'Add',
     search:'Search system...', newBtn:'+ New',
@@ -2920,6 +2937,7 @@ function buildSidebar(){
     const accessibleChildren = section.children.filter(ch=>{
       if(ch._sec) return _secUserCanView(); // _38: added course section — inherits the Trainees unit permission
       if(ch._cert) return (typeof _certCanView==='function') ? _certCanView() : !!(CU && CU.dept==='ops');   // _64 (+_66: module may load after session restore)
+      if(ch.page==='hr' && CU && CU.dept==='ops') return true; // HR Batch 1: ops admin always sees HR
       // Check old page-level permission
       if(!CU.pages.includes(ch.page)) return false;
       // Check granular sub-page permission (if configured)
@@ -3035,7 +3053,7 @@ function navigate(page){
 function navigatePage(page){
   const _isSecPage = _secIsCustom(page);
   if(page==='certs'){ if(!CU || typeof _certCanView!=='function' || !_certCanView()){ showDenied('ops'); return; } } else // _64 (+_66 guard)
-  if(!CU || (_isSecPage ? !_secUserCanView() : !CU.pages.includes(page))){showDenied(page);return;}
+  if(!CU || (_isSecPage ? !_secUserCanView() : (!CU.pages.includes(page) && !(page==='hr' && CU.dept==='ops')))){showDenied(page);return;}
   if(_isSecPage) _secEnsurePageEl(page);
   activePage = page;
   // Clear all pages and re-render target
@@ -3084,6 +3102,7 @@ function renderPage(p){
   else if(p==='clients')   renderClients();
     else if(p==='reports')  renderReportsPage();
     else if(p==='perms')    renderPermissionsPage();
+  else if(p==='hr')       renderHR();
 }
 
 // ════════════════════════════════════════════
@@ -15134,6 +15153,7 @@ const ALL_PAGES = [
   {key:'finance',  label:window.t('المالية','Finance')},
   {key:'trainees', label:window.t('المتدربون','Trainees')},
   {key:'catalog',  label:window.t('كتالوج الدورات','Course Catalog')},
+  {key:'hr',       label:window.t('الموارد البشرية','Human Resources')},
 ];
 
 function getDynUsers(){
@@ -15165,7 +15185,7 @@ function mergeDynUsers(local, remote, delIds){
 }
 //// Generic permission defaults, separate from the staff directory.
    const DEFAULT_PAGES_BY_DEPT = {
-     "ops": ["ops","users","sales","trainers","training","finance","trainees","catalog","salesperf","clients","daily","reports","perms","prom_test","prom_training","prom_safety","prom_wpr","prom_firstaid","prom_osha","prom_dev","saleskpi","newclients","salescalls","recovery","lostclients","quarterlytargets","quarterlyeval"],
+     "ops": ["ops","users","sales","trainers","training","finance","trainees","catalog","salesperf","clients","daily","reports","perms","prom_test","prom_training","prom_safety","prom_wpr","prom_firstaid","prom_osha","prom_dev","saleskpi","newclients","salescalls","recovery","lostclients","quarterlytargets","quarterlyeval","hr"],
      "sales": ["sales","catalog","trainees","clients","daily","saleskpi","newclients","salescalls","lostclients"],
      "trainers": ["training","trainees","catalog","prom_test","prom_training","prom_safety","prom_wpr","prom_firstaid","prom_osha","prom_dev"],
      "training": ["training","trainees","catalog","prom_test","prom_training","prom_safety","prom_wpr","prom_firstaid","prom_osha","prom_dev"]
@@ -18019,8 +18039,10 @@ function openPermissionsEditor(userId){
       if(isOn){
         const right = document.createElement('div');
         right.style.cssText = 'display:flex;gap:4px';
-        [{key:'add',label:'➕',title:t('إضافة','Add')},{key:'edit',label:'✏️',title:t('تعديل','Edit')},{key:'delete',label:'🗑️',title:t('حذف','Delete')}].forEach(act=>{
-          const actOn = actions[act.key] !== false;
+        (item.key.indexOf('hr-')===0
+          ? [{key:'add',label:'➕',title:t('إضافة','Add')},{key:'edit',label:'✏️',title:t('تعديل','Edit')},{key:'approve',label:'✅',title:t('اعتماد','Approve')},{key:'export',label:'⬇',title:t('تصدير','Export')}]
+          : [{key:'add',label:'➕',title:t('إضافة','Add')},{key:'edit',label:'✏️',title:t('تعديل','Edit')},{key:'delete',label:'🗑️',title:t('حذف','Delete')}]).forEach(act=>{
+          const actOn = (act.key==='approve'||act.key==='export') ? actions[act.key]===true : actions[act.key] !== false;
           const actBtn = document.createElement('button');
           actBtn.title = act.title;
           actBtn.style.cssText = 'width:28px;height:28px;border-radius:6px;border:1px solid '+(actOn?'rgba(26,138,90,.3)':'rgba(192,57,43,.3)')+';background:'+(actOn?'rgba(26,138,90,.15)':'rgba(192,57,43,.1)')+';color:'+(actOn?'#1A8A5A':'#C0392B')+';cursor:pointer;font-size:11px';
@@ -20534,6 +20556,8 @@ function collectBackupData(){
     courseSections: _secLocalList(),
     userPerms: JSON.parse(localStorage.getItem('tf4_user_perms')||'{}'),
     trainers: DB.trainers || [],
+    hrPeople: DB.hrPeople || [], hrDepartments: DB.hrDepartments || [], hrJobTitles: DB.hrJobTitles || [],
+    hrContracts: DB.hrContracts || [], hrDocuments: DB.hrDocuments || [], hrAuditLog: DB.hrAuditLog || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
     backedUpBy: CU ? CU.name : 'System'
@@ -22995,7 +23019,7 @@ var TF_GUIDE_DATA = {
     var custom = false;
     try{ custom = (typeof _secIsCustom==='function') && _secIsCustom(pg); }catch(e){}
     if(/^prom_/.test(pg) || custom) return {key:'prom', n:n};
-    var m = {ops:'ops-reports',sales:'sales-ops',trainers:'trainers-list',training:'training-schedule',certs:'training-certs',finance:'finance-dashboard',trainees:'trainees',catalog:'catalog-main',users:'ops-users',salesperf:'ops-perf',daily:'sales-daily',saleskpi:'sales-kpi',newclients:'sales-newclients',salescalls:'sales-calls',recovery:'sales-recovery',lostclients:'sales-lostclients',quarterlytargets:'sales-quarterly-targets',quarterlyeval:'sales-quarterly-evaluation',clients:'clients-main',reports:'ops-reports',perms:'ops-perms'};
+    var m = {ops:'ops-reports',sales:'sales-ops',trainers:'trainers-list',training:'training-schedule',certs:'training-certs',finance:'finance-dashboard',trainees:'trainees',catalog:'catalog-main',users:'ops-users',salesperf:'ops-perf',daily:'sales-daily',saleskpi:'sales-kpi',newclients:'sales-newclients',salescalls:'sales-calls',recovery:'sales-recovery',lostclients:'sales-lostclients',quarterlytargets:'sales-quarterly-targets',quarterlyeval:'sales-quarterly-evaluation',clients:'clients-main',reports:'ops-reports',perms:'ops-perms',hr:'hr-dashboard'};
     var k = m[pg];
     return {key:(k && D[k]) ? k : 'generic', n:n};
   }
@@ -23108,6 +23132,770 @@ var TF_GUIDE_DATA = {
   window.tfGuideOpen = open;
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', install); else install();
 })();
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR MODULE — Batch 1: foundation & files (people, org, contracts,
+//  documents/expiries, permissions, audit). No salary/bank data here.
+//  Records are archived/terminated by status — never hard-deleted.
+// ════════════════════════════════════════════════════════════════════
+(function(){
+  // Register HR in navigation/permissions even though this block loads last.
+  if(typeof NAV!=='undefined' && !NAV.some(function(s){return s.key==='hr';})){
+    NAV.push({key:'hr',label:'الموارد البشرية',icon:'🧑‍💼',color:'#1A8A5A',badge:null,children:[
+      {key:'hr-dashboard',label:'لوحة HR',icon:'📊',page:'hr'},
+      {key:'hr-people',label:'الموظفون والمتعاونون',icon:'👥',page:'hr'},
+      {key:'hr-org',label:'الأقسام والوظائف',icon:'🏢',page:'hr'},
+      {key:'hr-contracts',label:'العقود',icon:'📄',page:'hr'},
+      {key:'hr-documents',label:'المستندات والاعتمادات',icon:'🗂️',page:'hr'}
+    ]});
+  }
+  if(typeof PERM_MAP!=='undefined'){
+    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات']]
+      .forEach(function(p){ PERM_MAP[p[0]]={label:p[1],section:'الموارد البشرية'}; });
+  }
+  if(typeof ALL_PAGES!=='undefined' && !ALL_PAGES.some(function(p){return p.key==='hr';}))
+    ALL_PAGES.push({key:'hr',label:(window.t?window.t('الموارد البشرية','Human Resources'):'الموارد البشرية')});
+  if(typeof DEFAULT_PAGES_BY_DEPT!=='undefined' && DEFAULT_PAGES_BY_DEPT.ops && DEFAULT_PAGES_BY_DEPT.ops.indexOf('hr')<0)
+    DEFAULT_PAGES_BY_DEPT.ops.push('hr');
+})();
+
+var _hrState = {tab:'dashboard', personId:null, profileTab:'summary',
+  q:'', fDept:'', fJob:'', fManager:'', fType:'', fStatus:'', cStatus:'', dCat:'', dExpiry:''};
+var HR_TYPES = {employee:['موظف داخلي','Internal employee'],internal_trainer:['مدرب داخلي','Internal trainer'],
+  external:['مدرب متعاون/خارجي','External collaborator'],former:['موظف سابق','Former employee']};
+var HR_STATUS = {active:['نشط','Active'],archived:['مؤرشف','Archived'],terminated:['منتهية خدمته','Terminated']};
+var HR_CONTRACT_TYPES = {fixed:['محدد المدة','Fixed term'],open:['غير محدد المدة','Open-ended'],
+  part_time:['دوام جزئي','Part-time'],collaboration:['تعاون مدرب','Trainer collaboration'],training:['تدريب/تمهير','Training program']};
+var HR_CONTRACT_STATUS = {draft:['مسودة','Draft'],pending_signature:['بانتظار التوقيع','Pending signature'],
+  active:['نشط','Active'],renewed:['تم تجديده','Renewed'],expired:['منتهٍ','Expired'],
+  terminated:['منهي','Terminated'],archived:['مؤرشف','Archived']};
+var HR_DOC_TYPES = {identity:['هوية/إقامة','ID / Iqama'],passport:['جواز سفر','Passport'],
+  contract_doc:['نسخة عقد','Contract copy'],qualification:['مؤهل علمي','Qualification'],
+  certification:['شهادة/اعتماد مهني','Certification'],insurance:['تأمين طبي','Medical insurance'],
+  license:['رخصة','License'],other:['مستند آخر','Other document']};
+
+function hrT(ar,en){ return (typeof isAR==='function' && !isAR()) ? en : ar; }
+function hrEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function hrId(prefix){ return prefix+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8); }
+function hrNow(){ return new Date().toISOString(); }
+function hrToday(){ return new Date().toISOString().slice(0,10); }
+function hrArr(k){ if(!Array.isArray(DB[k])) DB[k]=[]; return DB[k]; }
+function hrPeople(){ return hrArr('hrPeople'); }
+function hrDepts(){ return hrArr('hrDepartments'); }
+function hrJobs(){ return hrArr('hrJobTitles'); }
+function hrContracts(){ return hrArr('hrContracts'); }
+function hrDocs(){ return hrArr('hrDocuments'); }
+function hrAudit(){ return hrArr('hrAuditLog'); }
+function hrById(arr,id){ return (arr||[]).find(function(x){return x && x.id===id;}) || null; }
+function hrPerson(id){ return hrById(hrPeople(),id); }
+function hrDeptName(id){ var d=hrById(hrDepts(),id); return d?d.name:'—'; }
+function hrJobName(id){ var j=hrById(hrJobs(),id); return j?j.title:'—'; }
+function hrPersonName(id){ var p=hrPerson(id); return p?p.name:'—'; }
+function hrLabel(map,key){ var v=map[key]; return v?hrT(v[0],v[1]):(key||'—'); }
+function hrMask(v){ v=String(v||''); return v.length<=4 ? (v?'••••':'—') : '••••'+v.slice(-4); }
+function hrDaysUntil(dateStr){
+  if(!dateStr) return null;
+  var d=new Date(dateStr+'T00:00:00'), now=new Date(); now.setHours(0,0,0,0);
+  if(isNaN(d)) return null;
+  return Math.round((d-now)/86400000);
+}
+function hrExpiryBadge(dateStr){
+  var d=hrDaysUntil(dateStr);
+  if(d===null) return '<span class="pill" style="background:rgba(106,133,165,.15);color:#6A85A5">'+hrT('بدون انتهاء','No expiry')+'</span>';
+  var c=d<0?'#E74C3C':(d<=30?'#E67E22':(d<=90?'#C9A84C':'#1A8A5A'));
+  var txt=d<0?hrT('منتهٍ منذ '+Math.abs(d)+' يوم','Expired '+Math.abs(d)+'d ago')
+        :hrT('بعد '+d+' يوم','In '+d+' days');
+  return '<span class="pill" style="background:'+c+'22;color:'+c+'">'+hrEsc(dateStr)+' · '+txt+'</span>';
+}
+function hrCan(childKey,action){
+  if(typeof CU==='undefined'||!CU) return false;
+  if(CU.dept==='ops') return true;
+  if(!(CU.pages||[]).includes('hr')) return false;
+  var perms=(typeof getUserPerms==='function')?getUserPerms(CU.id):null;
+  if(perms && perms.pages && perms.pages.length){
+    if(!perms.pages.includes(childKey)) return false;
+    var acts=(perms.actions||{})[childKey]||{};
+    if(action==='approve'||action==='export') return acts[action]===true;
+    return acts[action]!==false;
+  }
+  // Page granted without granular config: view/add/edit only.
+  return action==='view'||action==='add'||action==='edit';
+}
+function hrAuditAdd(action,entityType,entityId,personId,summary){
+  hrAudit().unshift({id:hrId('hra'),at:hrNow(),actorId:(typeof CU!=='undefined'&&CU)?CU.id:'',actorName:(typeof CU!=='undefined'&&CU)?CU.name:'',
+    action:action,entityType:entityType,entityId:entityId||'',personId:personId||'',summary:summary||''});
+  if(DB.hrAuditLog.length>3000) DB.hrAuditLog=DB.hrAuditLog.slice(0,3000);
+}
+function hrPersist(action,entityType,entityId,personId,summary){
+  hrAuditAdd(action,entityType,entityId,personId,summary);
+  if(typeof saveLocal==='function') saveLocal();
+  if(typeof saveOrQueue==='function') saveOrQueue(); else if(typeof save==='function') save();
+}
+function hrTouch(rec,isNew){
+  var now=hrNow();
+  if(isNew){ rec.createdAt=now; rec.createdBy=(typeof CU!=='undefined'&&CU)?CU.name:''; }
+  rec.updatedAt=now; rec.updatedBy=(typeof CU!=='undefined'&&CU)?CU.name:'';
+  return rec;
+}
+function hrRequiredDocs(person){
+  if(!person || person.status!=='active') return [];
+  if(person.type==='external') return ['identity','certification'];
+  if(person.type==='internal_trainer') return ['identity','contract_doc','qualification','certification'];
+  return ['identity','contract_doc','qualification'];
+}
+function hrMissingDocs(person){
+  var have={};
+  hrDocs().filter(function(d){return d.personId===person.id && d.status!=='archived';})
+    .forEach(function(d){ have[d.type]=true; });
+  return hrRequiredDocs(person).filter(function(t){return !have[t];});
+}
+function hrExpiring(days){
+  var out=[];
+  hrContracts().filter(function(c){return ['active','pending_signature'].includes(c.status);}).forEach(function(c){
+    var d=hrDaysUntil(c.endDate); if(d!==null && d<=days) out.push({kind:'contract',rec:c,days:d,date:c.endDate,personId:c.personId,
+      title:hrT('عقد','Contract')+' — '+hrLabel(HR_CONTRACT_TYPES,c.type)});
+  });
+  hrDocs().filter(function(d){return d.status!=='archived';}).forEach(function(doc){
+    var d=hrDaysUntil(doc.expiryDate); if(d!==null && d<=days) out.push({kind:'document',rec:doc,days:d,date:doc.expiryDate,personId:doc.personId,
+      title:(doc.title||hrLabel(HR_DOC_TYPES,doc.type))});
+  });
+  return out.sort(function(a,b){return a.days-b.days;});
+}
+function hrManagerCycle(personId,managerId){
+  var seen={}, cur=managerId;
+  while(cur){
+    if(cur===personId || seen[cur]) return true;
+    seen[cur]=true;
+    var p=hrPerson(cur); cur=p?p.managerId:'';
+  }
+  return false;
+}
+function hrDeptCycle(deptId,parentId){
+  var seen={}, cur=parentId;
+  while(cur){
+    if(cur===deptId || seen[cur]) return true;
+    seen[cur]=true;
+    var d=hrById(hrDepts(),cur); cur=d?d.parentId:'';
+  }
+  return false;
+}
+
+// ── HR: shared UI helpers ──
+function hrOptions(items,value,labelFn,emptyLabel){
+  return '<option value="">'+hrEsc(emptyLabel||hrT('— اختر —','— Select —'))+'</option>'+items.map(function(it){
+    return '<option value="'+hrEsc(it.id)+'"'+(it.id===value?' selected':'')+'>'+hrEsc(labelFn(it))+'</option>';
+  }).join('');
+}
+function hrEnumOptions(map,value){
+  return Object.keys(map).map(function(k){
+    return '<option value="'+k+'"'+(k===value?' selected':'')+'>'+hrEsc(hrLabel(map,k))+'</option>';
+  }).join('');
+}
+function hrField(id,label,inner,full){
+  return '<div class="form-group"'+(full?' style="grid-column:1/-1"':'')+'><label for="'+id+'">'+hrEsc(label)+'</label>'+inner+'</div>';
+}
+function hrInput(id,value,type,extra){
+  return '<input class="fc" id="'+id+'" type="'+(type||'text')+'" value="'+hrEsc(value||'')+'" '+(extra||'')+'>';
+}
+function hrSelect(id,optionsHtml){
+  return '<select class="fc" id="'+id+'">'+optionsHtml+'</select>';
+}
+function hrVal(id){ var el=document.getElementById(id); return el?String(el.value||'').trim():''; }
+function hrOpenForm(title,bodyHtml,saveFn,saveLabel){
+  hrCloseForm();
+  var ov=document.createElement('div');
+  ov.id='hrOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:99990;overflow-y:auto;padding:18px';
+  ov.innerHTML='<div style="background:#0B1E3D;border:1px solid #1A2E4A;border-radius:16px;max-width:760px;margin:0 auto;padding:22px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">'
+    +'<div style="color:#F5F7FA;font-size:16px;font-weight:800">'+hrEsc(title)+'</div>'
+    +'<button class="btn btn-ghost btn-sm" onclick="hrCloseForm()">✕</button></div>'
+    +'<div class="form-row">'+bodyHtml+'</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">'
+    +'<button class="btn btn-ghost" onclick="hrCloseForm()">'+hrT('إلغاء','Cancel')+'</button>'
+    +'<button class="btn btn-teal" onclick="'+saveFn+'">'+hrEsc(saveLabel||hrT('حفظ','Save'))+'</button></div></div>';
+  document.body.appendChild(ov);
+}
+function hrCloseForm(){ var ov=document.getElementById('hrOverlay'); if(ov) ov.remove(); }
+function hrEmpty(msg){
+  return '<div class="card" style="text-align:center;color:#6A85A5;padding:36px">'+hrEsc(msg)+'</div>';
+}
+function hrKpi(label,value,color,sub){
+  return '<div class="kpi"><div class="kpi-label">'+hrEsc(label)+'</div>'
+    +'<div class="kpi-val" style="color:'+(color||'#F5F7FA')+'">'+hrEsc(value)+'</div>'
+    +(sub?'<div class="kpi-change" style="color:#6A85A5">'+hrEsc(sub)+'</div>':'')+'</div>';
+}
+function hrTabFromChild(){
+  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents'};
+  return map[(typeof currentChildKey!=='undefined'?currentChildKey:'')] || _hrState.tab || 'dashboard';
+}
+function hrSetTab(tab){
+  _hrState.tab=tab; _hrState.personId=null;
+  var key='hr-'+tab;
+  activeChild=key; currentChildKey=key;
+  if(typeof buildSidebar==='function') buildSidebar();
+  renderHR();
+}
+function hrExportCsv(kind){
+  if(!hrCan('hr-'+kind,'export')){ alert(hrT('ليس لديك صلاحية تصدير','No export permission')); return; }
+  var rows=[];
+  if(kind==='people'){
+    rows=[['Employee No','Name','Type','Status','Department','Job','Manager','Hire Date','Phone','Work Email','ID (masked)']];
+    hrPeople().forEach(function(p){ rows.push([p.employeeNo||'',p.name||'',p.type||'',p.status||'',hrDeptName(p.departmentId),
+      hrJobName(p.jobTitleId),hrPersonName(p.managerId),p.hireDate||'',p.phone||'',p.workEmail||'',hrMask(p.idNumber)]); });
+  } else if(kind==='contracts'){
+    rows=[['Person','Type','Status','Start','End','Probation End']];
+    hrContracts().forEach(function(c){ rows.push([hrPersonName(c.personId),c.type||'',c.status||'',c.startDate||'',c.endDate||'',c.probationEnd||'']); });
+  } else {
+    rows=[['Person','Category','Type','Title','Number','Issue','Expiry','Issuer']];
+    hrDocs().forEach(function(d){ rows.push([hrPersonName(d.personId),d.category||'',d.type||'',d.title||'',hrMask(d.number),d.issueDate||'',d.expiryDate||'',d.issuer||'']); });
+  }
+  var csv='\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='TrainFlow_HR_'+kind+'_'+hrToday()+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+  hrPersist('export',kind,'','',hrT('تصدير ','Export ')+kind);
+  renderHR();
+}
+
+// ── HR: main render ──
+function renderHR(){
+  var pg=document.getElementById('page-hr'); if(!pg) return;
+  var tab=hrTabFromChild(); _hrState.tab=tab;
+  var childKey='hr-'+tab;
+  if(!hrCan(childKey,'view')){
+    pg.innerHTML='<div class="denied"><div style="font-size:48px">🔒</div><h2 style="color:#F5F7FA">'
+      +hrT('غير مصرح','Access denied')+'</h2><p>'+hrT('ليس لديك صلاحية لهذا القسم','You do not have access to this section')+'</p></div>';
+    return;
+  }
+  var tabs=[['dashboard','📊',hrT('لوحة HR','HR Dashboard')],['people','👥',hrT('الموظفون والمتعاونون','People')],
+    ['org','🏢',hrT('الأقسام والوظائف','Org & Jobs')],['contracts','📄',hrT('العقود','Contracts')],
+    ['documents','🗂️',hrT('المستندات والاعتمادات','Documents')]];
+  var head='<div class="page-header"><div><div class="page-title">🧑‍💼 '+hrT('الموارد البشرية','Human Resources')+'</div>'
+    +'<div class="page-sub">'+hrT('ملفات الأشخاص والأقسام والعقود والمستندات والانتهاءات','People, org, contracts, documents and expiries')+'</div></div></div>'
+    +'<div class="tab-bar" style="flex-wrap:wrap">'+tabs.filter(function(tb){return hrCan('hr-'+tb[0],'view');}).map(function(tb){
+      return '<button class="tab'+(tab===tb[0]?' active':'')+'" onclick="hrSetTab(\''+tb[0]+'\')">'+tb[1]+' '+hrEsc(tb[2])+'</button>';
+    }).join('')+'</div>';
+  var body='';
+  if(_hrState.personId && tab==='people') body=hrRenderProfile(_hrState.personId);
+  else if(tab==='dashboard') body=hrRenderDashboard();
+  else if(tab==='people') body=hrRenderPeople();
+  else if(tab==='org') body=hrRenderOrg();
+  else if(tab==='contracts') body=hrRenderContracts();
+  else if(tab==='documents') body=hrRenderDocuments();
+  pg.innerHTML=head+body;
+}
+
+function hrRenderDashboard(){
+  var people=hrPeople(), active=people.filter(function(p){return p.status==='active';});
+  var exp30=hrExpiring(30), exp90=hrExpiring(90);
+  var missing=active.map(function(p){return {p:p,m:hrMissingDocs(p)};}).filter(function(x){return x.m.length;});
+  var noManager=active.filter(function(p){return p.type!=='external' && !p.managerId;});
+  var html='<div class="kpi-grid">'
+    +hrKpi(hrT('أشخاص نشطون','Active people'),active.length,'#1A8A5A')
+    +hrKpi(hrT('موظفون داخليون','Internal employees'),active.filter(function(p){return p.type==='employee';}).length)
+    +hrKpi(hrT('مدربون داخليون','Internal trainers'),active.filter(function(p){return p.type==='internal_trainer';}).length)
+    +hrKpi(hrT('متعاونون خارجيون','External collaborators'),active.filter(function(p){return p.type==='external';}).length)
+    +hrKpi(hrT('انتهاءات خلال 30 يوم','Expiring in 30 days'),exp30.length,exp30.length?'#E67E22':'#1A8A5A')
+    +hrKpi(hrT('مستندات ناقصة','Missing documents'),missing.reduce(function(a,x){return a+x.m.length;},0),missing.length?'#C9A84C':'#1A8A5A')
+    +'</div>';
+  if(!people.length) html+=hrEmpty(hrT('لا توجد ملفات أشخاص بعد. ابدأ بإضافة أول موظف أو متعاون من تبويب «الموظفون والمتعاونون».',
+    'No people yet. Add the first employee or collaborator from the People tab.'));
+  html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">';
+  html+='<div class="card"><div class="section-title">⏳ '+hrT('انتهاءات قريبة (90 يوم)','Upcoming expiries (90 days)')+'</div>'
+    +(exp90.length?exp90.slice(0,12).map(function(x){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><div style="color:#F5F7FA;font-size:12px;font-weight:700">'+hrEsc(hrPersonName(x.personId))+'</div>'
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(x.title)+'</div></div><div>'+hrExpiryBadge(x.date)+'</div></div>';
+    }).join(''):hrEmpty(hrT('لا انتهاءات قريبة','No upcoming expiries')))+'</div>';
+  html+='<div class="card"><div class="section-title">⚠️ '+hrT('تنبيهات','Alerts')+'</div>'
+    +(missing.length?missing.slice(0,10).map(function(x){
+      return '<div style="padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px;color:#D0D8EC">'
+        +'<b>'+hrEsc(x.p.name)+'</b> — '+hrT('ناقص: ','Missing: ')
+        +x.m.map(function(t){return hrEsc(hrLabel(HR_DOC_TYPES,t));}).join('، ')+'</div>';
+    }).join(''):'<div style="color:#6A85A5;font-size:12px">'+hrT('لا مستندات إلزامية ناقصة','No required documents missing')+'</div>')
+    +(noManager.length?'<div style="margin-top:10px;color:#C9A84C;font-size:12px">'
+      +hrT('موظفون بلا مدير مباشر: ','Employees without a manager: ')+noManager.length+'</div>':'')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🧾 '+hrT('آخر نشاط HR','Recent HR activity')+'</div>'
+    +(hrAudit().length?hrAudit().slice(0,12).map(function(a){
+      return '<div style="padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px">'
+        +'<span style="color:#F5F7FA">'+hrEsc(a.summary||a.action)+'</span>'
+        +'<div style="color:#6A85A5;font-size:10px">'+hrEsc((a.at||'').slice(0,16).replace('T',' '))+' · '+hrEsc(a.actorName||'')+'</div></div>';
+    }).join(''):hrEmpty(hrT('لا نشاط مسجل بعد','No activity yet')))+'</div>';
+  html+='</div>';
+  return html;
+}
+
+// ── HR: people ──
+function hrFilteredPeople(){
+  var q=(_hrState.q||'').toLowerCase();
+  return hrPeople().filter(function(p){
+    if(_hrState.fDept && p.departmentId!==_hrState.fDept) return false;
+    if(_hrState.fJob && p.jobTitleId!==_hrState.fJob) return false;
+    if(_hrState.fManager && p.managerId!==_hrState.fManager) return false;
+    if(_hrState.fType && p.type!==_hrState.fType) return false;
+    if(_hrState.fStatus && p.status!==_hrState.fStatus) return false;
+    if(q && [p.name,p.employeeNo,p.phone,p.email,p.workEmail].join(' ').toLowerCase().indexOf(q)<0) return false;
+    return true;
+  }).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');});
+}
+function hrRenderPeople(){
+  var canAdd=hrCan('hr-people','add'), canEdit=hrCan('hr-people','edit'), canExport=hrCan('hr-people','export');
+  var managers=hrPeople().filter(function(p){return p.status==='active';});
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<input class="fc" style="max-width:240px" placeholder="'+hrT('بحث بالاسم أو الرقم أو الهاتف','Search name, number, phone')+'" value="'+hrEsc(_hrState.q)+'" oninput="_hrState.q=this.value;renderHR()">'
+    +'<select class="fc" style="max-width:180px" onchange="_hrState.fDept=this.value;renderHR()">'+hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),_hrState.fDept,function(d){return d.name;},hrT('كل الأقسام','All departments'))+'</select>'
+    +'<select class="fc" style="max-width:180px" onchange="_hrState.fJob=this.value;renderHR()">'+hrOptions(hrJobs().filter(function(j){return j.status!=='archived';}),_hrState.fJob,function(j){return j.title;},hrT('كل الوظائف','All jobs'))+'</select>'
+    +'<select class="fc" style="max-width:180px" onchange="_hrState.fManager=this.value;renderHR()">'+hrOptions(managers,_hrState.fManager,function(p){return p.name;},hrT('كل المديرين','All managers'))+'</select>'
+    +'<select class="fc" style="max-width:180px" onchange="_hrState.fType=this.value;renderHR()"><option value="">'+hrT('كل الأنواع','All types')+'</option>'+hrEnumOptions(HR_TYPES,_hrState.fType)+'</select>'
+    +'<select class="fc" style="max-width:160px" onchange="_hrState.fStatus=this.value;renderHR()"><option value="">'+hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR_STATUS,_hrState.fStatus)+'</select>'
+    +'<span style="flex:1"></span>'
+    +(canExport?'<button class="btn btn-ghost" onclick="hrExportCsv(\'people\')">⬇ CSV</button>':'')
+    +(canAdd?'<button class="btn btn-teal" onclick="hrOpenPersonForm()">+ '+hrT('إضافة شخص','Add person')+'</button>':'')
+    +'</div>';
+  var list=hrFilteredPeople();
+  if(!list.length) return html+hrEmpty(hrT('لا توجد سجلات مطابقة','No matching records'));
+  html+='<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الاسم','Name')+'</th><th>'+hrT('الرقم الوظيفي','Employee No')+'</th><th>'
+    +hrT('النوع','Type')+'</th><th>'+hrT('القسم / الوظيفة','Department / Job')+'</th><th>'+hrT('المدير','Manager')+'</th><th>'
+    +hrT('الهوية','ID')+'</th><th>'+hrT('الحالة','Status')+'</th><th></th></tr></thead><tbody>'
+    +list.map(function(p){
+      var miss=hrMissingDocs(p).length;
+      return '<tr><td><b style="color:#F5F7FA">'+hrEsc(p.name)+'</b>'
+        +(miss?' <span class="pill" style="background:rgba(201,168,76,.15);color:#C9A84C">'+hrT('مستندات ناقصة ','Missing docs ')+miss+'</span>':'')
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(p.workEmail||p.email||p.phone||'')+'</div></td>'
+        +'<td>'+hrEsc(p.employeeNo||'—')+'</td><td>'+hrEsc(hrLabel(HR_TYPES,p.type))+'</td>'
+        +'<td>'+hrEsc(hrDeptName(p.departmentId))+'<div style="color:#6A85A5;font-size:11px">'+hrEsc(hrJobName(p.jobTitleId))+'</div></td>'
+        +'<td>'+hrEsc(hrPersonName(p.managerId))+'</td><td dir="ltr">'+hrEsc(hrMask(p.idNumber))+'</td>'
+        +'<td>'+hrEsc(hrLabel(HR_STATUS,p.status))+'</td>'
+        +'<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="hrOpenPerson(\''+p.id+'\')">'+hrT('الملف','Profile')+'</button> '
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hrOpenPersonForm(\''+p.id+'\')">✏️</button>':'')+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+  return html;
+}
+function hrOpenPerson(id){ _hrState.personId=id; _hrState.profileTab='summary'; renderHR(); }
+function hrProfileTab(tab){ _hrState.profileTab=tab; renderHR(); }
+function hrInfoRow(label,value){
+  return '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px">'
+    +'<span style="color:#6A85A5">'+hrEsc(label)+'</span><b style="color:#F5F7FA;text-align:end">'+hrEsc(value||'—')+'</b></div>';
+}
+function hrRenderProfile(id){
+  var p=hrPerson(id);
+  if(!p){ _hrState.personId=null; return hrRenderPeople(); }
+  var canEdit=hrCan('hr-people','edit'), canApprove=hrCan('hr-people','approve');
+  var trainer=p.trainerId?hrById((typeof DB!=='undefined'?DB.trainers:[]),p.trainerId):null;
+  var user=p.userId?(typeof getDynUsers==='function'?hrById(getDynUsers(),p.userId):null):null;
+  var tabs=[['summary',hrT('الملخص','Summary')],['personal',hrT('البيانات والتواصل','Personal & contact')],
+    ['employment',hrT('الوظيفة والعقود','Employment & contracts')],['documents',hrT('المستندات','Documents')],
+    ['activity',hrT('سجل النشاط','Activity')]];
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<button class="btn btn-ghost btn-sm" onclick="_hrState.personId=null;renderHR()">← '+hrT('عودة للقائمة','Back')+'</button>'
+    +'<div style="flex:1"><div style="color:#F5F7FA;font-size:18px;font-weight:800">'+hrEsc(p.name)+'</div>'
+    +'<div style="color:#6A85A5;font-size:12px">'+hrEsc(hrLabel(HR_TYPES,p.type))+' · '+hrEsc(hrLabel(HR_STATUS,p.status))
+    +' · '+hrEsc(hrDeptName(p.departmentId))+' · '+hrEsc(hrJobName(p.jobTitleId))+'</div></div>'
+    +(canEdit?'<button class="btn btn-teal btn-sm" onclick="hrOpenPersonForm(\''+p.id+'\')">✏️ '+hrT('تعديل','Edit')+'</button>':'')
+    +(canEdit&&p.status==='active'?'<button class="btn btn-ghost btn-sm" onclick="hrArchivePerson(\''+p.id+'\')">'+hrT('أرشفة','Archive')+'</button>':'')
+    +(canApprove&&p.status==='active'?'<button class="btn btn-red btn-sm" onclick="hrTerminatePerson(\''+p.id+'\')">'+hrT('إنهاء الخدمة','Terminate')+'</button>':'')
+    +(canEdit&&p.status!=='active'?'<button class="btn btn-green btn-sm" onclick="hrReactivatePerson(\''+p.id+'\')">'+hrT('إعادة تفعيل','Reactivate')+'</button>':'')
+    +'</div>'
+    +'<div class="tab-bar" style="flex-wrap:wrap">'+tabs.map(function(tb){
+      return '<button class="tab'+(_hrState.profileTab===tb[0]?' active':'')+'" onclick="hrProfileTab(\''+tb[0]+'\')">'+hrEsc(tb[1])+'</button>';
+    }).join('')+'</div>';
+  var t=_hrState.profileTab;
+  if(t==='summary'){
+    html+='<div class="card">'
+      +hrInfoRow(hrT('الرقم الوظيفي','Employee No'),p.employeeNo)
+      +hrInfoRow(hrT('القسم','Department'),hrDeptName(p.departmentId))
+      +hrInfoRow(hrT('الوظيفة','Job title'),hrJobName(p.jobTitleId))
+      +hrInfoRow(hrT('المدير المباشر','Manager'),hrPersonName(p.managerId))
+      +hrInfoRow(hrT('تاريخ التعيين/بدء التعاون','Start date'),p.hireDate)
+      +hrInfoRow(hrT('موقع العمل','Work location'),p.workLocation)
+      +hrInfoRow(hrT('سجل المدرب المرتبط','Linked trainer'),trainer?trainer.name:(p.trainerId||'—'))
+      +hrInfoRow(hrT('حساب المستخدم المرتبط','Linked user'),user?user.name:(p.userId||'—'))
+      +hrInfoRow(hrT('مستندات إلزامية ناقصة','Missing required docs'),
+          hrMissingDocs(p).map(function(x){return hrLabel(HR_DOC_TYPES,x);}).join('، ')||hrT('لا شيء','None'))
+      +'</div>';
+  } else if(t==='personal'){
+    html+='<div class="card">'
+      +hrInfoRow(hrT('الجنسية','Nationality'),p.nationality)
+      +hrInfoRow(hrT('تاريخ الميلاد','Birth date'),p.birthDate)
+      +hrInfoRow(hrT('الهاتف','Phone'),p.phone)
+      +hrInfoRow(hrT('البريد الشخصي','Personal email'),p.email)
+      +hrInfoRow(hrT('بريد العمل','Work email'),p.workEmail)
+      +hrInfoRow(hrT('العنوان','Address'),p.address)
+      +hrInfoRow(hrT('جهة اتصال للطوارئ','Emergency contact'),[p.emergencyName,p.emergencyPhone].filter(Boolean).join(' · '))
+      +hrInfoRow(hrT('نوع الهوية','ID type'),p.idType)
+      +hrInfoRow(hrT('رقم الهوية (مقنّع)','ID number (masked)'),hrMask(p.idNumber))
+      +'</div>';
+  } else if(t==='employment'){
+    html+=hrContractsTable(hrContracts().filter(function(c){return c.personId===p.id;}),p.id);
+  } else if(t==='documents'){
+    var miss=hrMissingDocs(p);
+    if(miss.length) html+='<div class="card" style="border-color:rgba(201,168,76,.4);color:#C9A84C;font-size:12px">⚠️ '
+      +hrT('مستندات إلزامية ناقصة: ','Missing required documents: ')
+      +miss.map(function(x){return hrEsc(hrLabel(HR_DOC_TYPES,x));}).join('، ')+'</div>';
+    html+=hrDocumentsTable(hrDocs().filter(function(d){return d.personId===p.id;}),p.id);
+  } else {
+    var acts=hrAudit().filter(function(a){return a.personId===p.id;});
+    html+=acts.length?'<div class="card">'+acts.map(function(a){
+      return '<div style="padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px">'
+        +'<span style="color:#F5F7FA">'+hrEsc(a.summary||a.action)+'</span>'
+        +'<div style="color:#6A85A5;font-size:10px">'+hrEsc((a.at||'').slice(0,16).replace('T',' '))+' · '+hrEsc(a.actorName||'')+'</div></div>';
+    }).join('')+'</div>':hrEmpty(hrT('لا نشاط مسجل لهذا الشخص','No activity for this person'));
+  }
+  return html;
+}
+function hrOpenPersonForm(id){
+  if(!hrCan('hr-people',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var p=id?hrPerson(id):{type:'employee',status:'active'};
+  if(!p) return;
+  window._hrEditPersonId=id||'';
+  var trainers=(typeof DB!=='undefined'&&DB.trainers)||[];
+  var users=(typeof getDynUsers==='function')?getDynUsers():[];
+  var managers=hrPeople().filter(function(x){return x.id!==id && x.status==='active';});
+  var body=
+    hrField('hr-p-name',hrT('الاسم الكامل *','Full name *'),hrInput('hr-p-name',p.name))
+    +hrField('hr-p-empno',hrT('الرقم الوظيفي','Employee No'),hrInput('hr-p-empno',p.employeeNo))
+    +hrField('hr-p-type',hrT('النوع','Type'),hrSelect('hr-p-type',hrEnumOptions(HR_TYPES,p.type)))
+    +hrField('hr-p-status',hrT('الحالة','Status'),hrSelect('hr-p-status',hrEnumOptions(HR_STATUS,p.status)))
+    +hrField('hr-p-dept',hrT('القسم','Department'),hrSelect('hr-p-dept',hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),p.departmentId,function(d){return d.name;})))
+    +hrField('hr-p-job',hrT('الوظيفة','Job title'),hrSelect('hr-p-job',hrOptions(hrJobs().filter(function(j){return j.status!=='archived';}),p.jobTitleId,function(j){return j.title;})))
+    +hrField('hr-p-manager',hrT('المدير المباشر','Manager'),hrSelect('hr-p-manager',hrOptions(managers,p.managerId,function(x){return x.name;})))
+    +hrField('hr-p-hire',hrT('تاريخ التعيين/البدء','Start date'),hrInput('hr-p-hire',p.hireDate,'date'))
+    +hrField('hr-p-location',hrT('موقع العمل','Work location'),hrInput('hr-p-location',p.workLocation))
+    +hrField('hr-p-nationality',hrT('الجنسية','Nationality'),hrInput('hr-p-nationality',p.nationality))
+    +hrField('hr-p-birth',hrT('تاريخ الميلاد','Birth date'),hrInput('hr-p-birth',p.birthDate,'date'))
+    +hrField('hr-p-phone',hrT('الهاتف','Phone'),hrInput('hr-p-phone',p.phone,'tel','dir="ltr"'))
+    +hrField('hr-p-email',hrT('البريد الشخصي','Personal email'),hrInput('hr-p-email',p.email,'email','dir="ltr"'))
+    +hrField('hr-p-workemail',hrT('بريد العمل','Work email'),hrInput('hr-p-workemail',p.workEmail,'email','dir="ltr"'))
+    +hrField('hr-p-idtype',hrT('نوع الهوية','ID type'),hrInput('hr-p-idtype',p.idType))
+    +hrField('hr-p-idnumber',hrT('رقم الهوية (يظهر مقنّعًا)','ID number (shown masked)'),hrInput('hr-p-idnumber',p.idNumber,'text','dir="ltr" autocomplete="off"'))
+    +hrField('hr-p-trainer',hrT('ربط بسجل مدرب','Link trainer record'),hrSelect('hr-p-trainer',hrOptions(trainers,p.trainerId,function(x){return x.name+(x.specialty?' — '+x.specialty:'');})))
+    +hrField('hr-p-user',hrT('ربط بحساب مستخدم','Link user account'),hrSelect('hr-p-user',hrOptions(users,p.userId,function(x){return x.name+(x.email?' — '+x.email:'');})))
+    +hrField('hr-p-address',hrT('العنوان','Address'),hrInput('hr-p-address',p.address),true)
+    +hrField('hr-p-emname',hrT('جهة طوارئ — الاسم','Emergency contact name'),hrInput('hr-p-emname',p.emergencyName))
+    +hrField('hr-p-emphone',hrT('جهة طوارئ — الهاتف','Emergency phone'),hrInput('hr-p-emphone',p.emergencyPhone,'tel','dir="ltr"'))
+    +hrField('hr-p-notes',hrT('ملاحظات','Notes'),'<textarea class="fc" id="hr-p-notes" rows="2">'+hrEsc(p.notes||'')+'</textarea>',true);
+  hrOpenForm(id?hrT('تعديل شخص','Edit person'):hrT('إضافة شخص','Add person'),body,'hrSavePerson()');
+}
+function hrSavePerson(){
+  var id=window._hrEditPersonId||'';
+  var name=hrVal('hr-p-name');
+  if(!name){ alert(hrT('أدخل الاسم','Enter name')); return; }
+  var empNo=hrVal('hr-p-empno'), idNumber=hrVal('hr-p-idnumber');
+  var dup=hrPeople().find(function(x){return x.id!==id && ((empNo&&x.employeeNo===empNo)||(idNumber&&x.idNumber===idNumber));});
+  if(dup){ alert(hrT('الرقم الوظيفي أو رقم الهوية مستخدم لشخص آخر: ','Employee No or ID already used by: ')+dup.name); return; }
+  var trainerId=hrVal('hr-p-trainer'), userId=hrVal('hr-p-user');
+  var linkDup=hrPeople().find(function(x){return x.id!==id && x.status==='active' &&
+    ((trainerId&&x.trainerId===trainerId)||(userId&&x.userId===userId));});
+  if(linkDup){ alert(hrT('سجل المدرب أو حساب المستخدم مرتبط بشخص آخر: ','Trainer/user already linked to: ')+linkDup.name); return; }
+  var managerId=hrVal('hr-p-manager');
+  if(id && hrManagerCycle(id,managerId)){ alert(hrT('لا يمكن إنشاء حلقة في سلسلة المديرين','Manager cycle is not allowed')); return; }
+  var rec=id?hrPerson(id):{id:hrId('hrp')};
+  Object.assign(rec,{name:name,employeeNo:empNo,type:hrVal('hr-p-type'),status:hrVal('hr-p-status'),
+    departmentId:hrVal('hr-p-dept'),jobTitleId:hrVal('hr-p-job'),managerId:managerId,hireDate:hrVal('hr-p-hire'),
+    workLocation:hrVal('hr-p-location'),nationality:hrVal('hr-p-nationality'),birthDate:hrVal('hr-p-birth'),
+    phone:hrVal('hr-p-phone'),email:hrVal('hr-p-email'),workEmail:hrVal('hr-p-workemail'),
+    idType:hrVal('hr-p-idtype'),idNumber:idNumber,trainerId:trainerId,userId:userId,
+    address:hrVal('hr-p-address'),emergencyName:hrVal('hr-p-emname'),emergencyPhone:hrVal('hr-p-emphone'),
+    notes:hrVal('hr-p-notes')});
+  hrTouch(rec,!id);
+  if(!id) hrPeople().push(rec);
+  hrPersist(id?'update':'create','person',rec.id,rec.id,(id?hrT('تعديل ملف ','Updated '):hrT('إضافة ','Added '))+rec.name);
+  hrCloseForm(); _hrState.personId=rec.id; renderHR();
+  if(typeof showSuccessToast==='function') showSuccessToast('✅ '+hrT('تم الحفظ','Saved'));
+}
+function hrArchivePerson(id){
+  var p=hrPerson(id); if(!p) return;
+  var reason=prompt(hrT('سبب الأرشفة (اختياري):','Archive reason (optional):'),''); if(reason===null) return;
+  p.status='archived'; p.archivedAt=hrNow(); p.archiveReason=reason; hrTouch(p,false);
+  hrPersist('archive','person',p.id,p.id,hrT('أرشفة ','Archived ')+p.name+(reason?' — '+reason:''));
+  renderHR();
+}
+function hrTerminatePerson(id){
+  var p=hrPerson(id); if(!p) return;
+  if(!confirm(hrT('إنهاء خدمة ','Terminate ')+p.name+hrT('؟ سيبقى السجل محفوظًا.','? The record will be kept.'))) return;
+  var reason=prompt(hrT('سبب إنهاء الخدمة:','Termination reason:'),''); if(reason===null) return;
+  p.status='terminated'; p.type='former'; p.terminatedAt=hrNow(); p.terminationReason=reason; hrTouch(p,false);
+  hrPersist('terminate','person',p.id,p.id,hrT('إنهاء خدمة ','Terminated ')+p.name+(reason?' — '+reason:''));
+  renderHR();
+}
+function hrReactivatePerson(id){
+  var p=hrPerson(id); if(!p) return;
+  p.status='active'; if(p.type==='former') p.type='employee'; hrTouch(p,false);
+  hrPersist('reactivate','person',p.id,p.id,hrT('إعادة تفعيل ','Reactivated ')+p.name);
+  renderHR();
+}
+
+// ── HR: org (departments & job titles) ──
+function hrRenderOrg(){
+  var canAdd=hrCan('hr-org','add'), canEdit=hrCan('hr-org','edit');
+  var depts=hrDepts(), jobs=hrJobs();
+  var html='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">';
+  html+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">'
+    +'<div class="section-title">🏢 '+hrT('الأقسام','Departments')+'</div>'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hrOpenDeptForm()">+ '+hrT('قسم','Department')+'</button>':'')+'</div>'
+    +(depts.length?depts.map(function(d){
+      var count=hrPeople().filter(function(p){return p.departmentId===d.id&&p.status==='active';}).length;
+      return '<div style="padding:9px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px"><b style="color:#F5F7FA;font-size:13px">'+hrEsc(d.name)+'</b>'
+        +'<span>'+(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hrOpenDeptForm(\''+d.id+'\')">✏️</button> ':'')
+        +(canEdit&&d.status!=='archived'?'<button class="btn btn-ghost btn-sm" onclick="hrArchiveDept(\''+d.id+'\')">'+hrT('أرشفة','Archive')+'</button>':'')+'</span></div>'
+        +'<div style="color:#6A85A5;font-size:11px">'+hrT('القسم الأب: ','Parent: ')+hrEsc(hrDeptName(d.parentId))
+        +' · '+hrT('المدير: ','Manager: ')+hrEsc(hrPersonName(d.managerId))
+        +' · '+hrT('نشطون: ','Active: ')+count
+        +(d.status==='archived'?' · '+hrT('مؤرشف','Archived'):'')+'</div></div>';
+    }).join(''):hrEmpty(hrT('لا أقسام بعد','No departments yet')))+'</div>';
+  html+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">'
+    +'<div class="section-title">💼 '+hrT('المسميات الوظيفية','Job titles')+'</div>'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hrOpenJobForm()">+ '+hrT('وظيفة','Job')+'</button>':'')+'</div>'
+    +(jobs.length?jobs.map(function(j){
+      var count=hrPeople().filter(function(p){return p.jobTitleId===j.id&&p.status==='active';}).length;
+      return '<div style="padding:9px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px"><b style="color:#F5F7FA;font-size:13px">'+hrEsc(j.title)+'</b>'
+        +'<span>'+(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hrOpenJobForm(\''+j.id+'\')">✏️</button> ':'')
+        +(canEdit&&j.status!=='archived'?'<button class="btn btn-ghost btn-sm" onclick="hrArchiveJob(\''+j.id+'\')">'+hrT('أرشفة','Archive')+'</button>':'')+'</span></div>'
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(hrDeptName(j.departmentId))
+        +(j.grade?' · '+hrT('الدرجة: ','Grade: ')+hrEsc(j.grade):'')
+        +' · '+hrT('نشطون: ','Active: ')+count
+        +(j.status==='archived'?' · '+hrT('مؤرشفة','Archived'):'')+'</div>'
+        +(j.description?'<div style="color:#8BABC9;font-size:11px;margin-top:3px">'+hrEsc(j.description)+'</div>':'')+'</div>';
+    }).join(''):hrEmpty(hrT('لا مسميات وظيفية بعد','No job titles yet')))+'</div>';
+  html+='</div>';
+  return html;
+}
+function hrOpenDeptForm(id){
+  var d=id?hrById(hrDepts(),id):{status:'active'}; if(!d) return;
+  window._hrEditDeptId=id||'';
+  var parents=hrDepts().filter(function(x){return x.id!==id&&x.status!=='archived';});
+  var managers=hrPeople().filter(function(p){return p.status==='active';});
+  hrOpenForm(id?hrT('تعديل قسم','Edit department'):hrT('إضافة قسم','Add department'),
+    hrField('hr-d-name',hrT('اسم القسم *','Department name *'),hrInput('hr-d-name',d.name))
+    +hrField('hr-d-code',hrT('الكود','Code'),hrInput('hr-d-code',d.code))
+    +hrField('hr-d-parent',hrT('القسم الأب','Parent department'),hrSelect('hr-d-parent',hrOptions(parents,d.parentId,function(x){return x.name;})))
+    +hrField('hr-d-manager',hrT('مدير القسم','Department manager'),hrSelect('hr-d-manager',hrOptions(managers,d.managerId,function(x){return x.name;}))),
+    'hrSaveDept()');
+}
+function hrSaveDept(){
+  var id=window._hrEditDeptId||'', name=hrVal('hr-d-name');
+  if(!name){ alert(hrT('أدخل اسم القسم','Enter department name')); return; }
+  var parentId=hrVal('hr-d-parent');
+  if(id && hrDeptCycle(id,parentId)){ alert(hrT('لا يمكن إنشاء حلقة في الهيكل التنظيمي','Org cycle is not allowed')); return; }
+  var rec=id?hrById(hrDepts(),id):{id:hrId('hrd'),status:'active'};
+  Object.assign(rec,{name:name,code:hrVal('hr-d-code'),parentId:parentId,managerId:hrVal('hr-d-manager')});
+  hrTouch(rec,!id); if(!id) hrDepts().push(rec);
+  hrPersist(id?'update':'create','department',rec.id,'',(id?hrT('تعديل قسم ','Updated department '):hrT('إضافة قسم ','Added department '))+rec.name);
+  hrCloseForm(); renderHR();
+}
+function hrArchiveDept(id){
+  var d=hrById(hrDepts(),id); if(!d) return;
+  if(hrPeople().some(function(p){return p.departmentId===id&&p.status==='active';}) &&
+     !confirm(hrT('يوجد أشخاص نشطون في هذا القسم. أرشفته على أي حال؟','Active people are in this department. Archive anyway?'))) return;
+  d.status='archived'; hrTouch(d,false);
+  hrPersist('archive','department',d.id,'',hrT('أرشفة قسم ','Archived department ')+d.name);
+  renderHR();
+}
+function hrOpenJobForm(id){
+  var j=id?hrById(hrJobs(),id):{status:'active'}; if(!j) return;
+  window._hrEditJobId=id||'';
+  hrOpenForm(id?hrT('تعديل وظيفة','Edit job title'):hrT('إضافة وظيفة','Add job title'),
+    hrField('hr-j-title',hrT('المسمى الوظيفي *','Job title *'),hrInput('hr-j-title',j.title))
+    +hrField('hr-j-grade',hrT('الدرجة','Grade'),hrInput('hr-j-grade',j.grade))
+    +hrField('hr-j-dept',hrT('القسم','Department'),hrSelect('hr-j-dept',hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),j.departmentId,function(d){return d.name;})))
+    +hrField('hr-j-desc',hrT('وصف/متطلبات مختصرة','Short description/requirements'),
+      '<textarea class="fc" id="hr-j-desc" rows="3">'+hrEsc(j.description||'')+'</textarea>',true),
+    'hrSaveJob()');
+}
+function hrSaveJob(){
+  var id=window._hrEditJobId||'', title=hrVal('hr-j-title');
+  if(!title){ alert(hrT('أدخل المسمى الوظيفي','Enter job title')); return; }
+  var rec=id?hrById(hrJobs(),id):{id:hrId('hrj'),status:'active'};
+  Object.assign(rec,{title:title,grade:hrVal('hr-j-grade'),departmentId:hrVal('hr-j-dept'),description:hrVal('hr-j-desc')});
+  hrTouch(rec,!id); if(!id) hrJobs().push(rec);
+  hrPersist(id?'update':'create','job_title',rec.id,'',(id?hrT('تعديل وظيفة ','Updated job '):hrT('إضافة وظيفة ','Added job '))+rec.title);
+  hrCloseForm(); renderHR();
+}
+function hrArchiveJob(id){
+  var j=hrById(hrJobs(),id); if(!j) return;
+  j.status='archived'; hrTouch(j,false);
+  hrPersist('archive','job_title',j.id,'',hrT('أرشفة وظيفة ','Archived job ')+j.title);
+  renderHR();
+}
+
+// ── HR: contracts ──
+function hrContractsTable(list,personId){
+  var canAdd=hrCan('hr-contracts','add'), canEdit=hrCan('hr-contracts','edit'), canApprove=hrCan('hr-contracts','approve');
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hrOpenContractForm(\'\',\''+(personId||'')+'\')">+ '+hrT('عقد جديد','New contract')+'</button>':'')
+    +(!personId&&hrCan('hr-contracts','export')?'<button class="btn btn-ghost btn-sm" onclick="hrExportCsv(\'contracts\')">⬇ CSV</button>':'')
+    +'</div>';
+  if(!list.length) return html+hrEmpty(hrT('لا عقود مسجلة','No contracts recorded'));
+  html+='<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')+'</th><th>'+hrT('النوع','Type')+'</th><th>'
+    +hrT('الحالة','Status')+'</th><th>'+hrT('البداية','Start')+'</th><th>'+hrT('النهاية','End')+'</th><th>'
+    +hrT('نهاية التجربة','Probation end')+'</th><th></th></tr></thead><tbody>'
+    +list.slice().sort(function(a,b){return String(b.startDate||'').localeCompare(String(a.startDate||''));}).map(function(c){
+      return '<tr><td><b style="color:#F5F7FA">'+hrEsc(hrPersonName(c.personId))+'</b>'
+        +(c.previousContractId?'<div style="color:#6A85A5;font-size:10px">'+hrT('تجديد لعقد سابق','Renewal of previous contract')+'</div>':'')+'</td>'
+        +'<td>'+hrEsc(hrLabel(HR_CONTRACT_TYPES,c.type))+'</td><td>'+hrEsc(hrLabel(HR_CONTRACT_STATUS,c.status))+'</td>'
+        +'<td>'+hrEsc(c.startDate||'—')+'</td><td>'+(c.endDate?hrExpiryBadge(c.endDate):'—')+'</td>'
+        +'<td>'+hrEsc(c.probationEnd||'—')+'</td>'
+        +'<td style="white-space:nowrap">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hrOpenContractForm(\''+c.id+'\',\''+c.personId+'\')">✏️</button> ':'')
+        +(canAdd&&c.status==='active'?'<button class="btn btn-ghost btn-sm" onclick="hrRenewContract(\''+c.id+'\')">'+hrT('تجديد','Renew')+'</button> ':'')
+        +(canApprove&&(c.status==='draft'||c.status==='pending_signature')?'<button class="btn btn-green btn-sm" onclick="hrApproveContract(\''+c.id+'\')">'+hrT('اعتماد','Approve')+'</button> ':'')
+        +(canEdit&&c.status!=='archived'?'<button class="btn btn-ghost btn-sm" onclick="hrArchiveContract(\''+c.id+'\')">'+hrT('أرشفة','Archive')+'</button>':'')
+        +'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+  return html;
+}
+function hrRenderContracts(){
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<select class="fc" style="max-width:220px" onchange="_hrState.cStatus=this.value;renderHR()"><option value="">'
+    +hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR_CONTRACT_STATUS,_hrState.cStatus)+'</select></div>';
+  var list=hrContracts().filter(function(c){return !_hrState.cStatus||c.status===_hrState.cStatus;});
+  return html+hrContractsTable(list,'');
+}
+function hrOpenContractForm(id,personId,previousId){
+  var c=id?hrById(hrContracts(),id):{personId:personId||'',type:'fixed',status:'draft',previousContractId:previousId||''};
+  if(!c) return;
+  window._hrEditContractId=id||''; window._hrContractPrev=previousId||c.previousContractId||'';
+  hrOpenForm(id?hrT('تعديل عقد','Edit contract'):hrT('عقد جديد','New contract'),
+    hrField('hr-c-person',hrT('الشخص *','Person *'),hrSelect('hr-c-person',
+      hrOptions(hrPeople().filter(function(p){return p.status==='active';}),c.personId,function(p){return p.name;})))
+    +hrField('hr-c-type',hrT('نوع العقد','Contract type'),hrSelect('hr-c-type',hrEnumOptions(HR_CONTRACT_TYPES,c.type)))
+    +hrField('hr-c-status',hrT('الحالة','Status'),hrSelect('hr-c-status',hrEnumOptions(HR_CONTRACT_STATUS,c.status)))
+    +hrField('hr-c-start',hrT('تاريخ البداية','Start date'),hrInput('hr-c-start',c.startDate,'date'))
+    +hrField('hr-c-end',hrT('تاريخ النهاية','End date'),hrInput('hr-c-end',c.endDate,'date'))
+    +hrField('hr-c-probation',hrT('نهاية فترة التجربة','Probation end'),hrInput('hr-c-probation',c.probationEnd,'date'))
+    +hrField('hr-c-schedule',hrT('نظام الدوام','Work schedule'),hrInput('hr-c-schedule',c.workSchedule))
+    +hrField('hr-c-notes',hrT('ملاحظات','Notes'),'<textarea class="fc" id="hr-c-notes" rows="2">'+hrEsc(c.notes||'')+'</textarea>',true),
+    'hrSaveContract()');
+}
+function hrSaveContract(){
+  var id=window._hrEditContractId||'', personId=hrVal('hr-c-person');
+  if(!personId){ alert(hrT('اختر الشخص','Select person')); return; }
+  var start=hrVal('hr-c-start'), end=hrVal('hr-c-end');
+  if(start&&end&&end<start){ alert(hrT('تاريخ النهاية قبل البداية','End date is before start date')); return; }
+  var rec=id?hrById(hrContracts(),id):{id:hrId('hrc'),previousContractId:window._hrContractPrev||''};
+  Object.assign(rec,{personId:personId,type:hrVal('hr-c-type'),status:hrVal('hr-c-status'),startDate:start,endDate:end,
+    probationEnd:hrVal('hr-c-probation'),workSchedule:hrVal('hr-c-schedule'),notes:hrVal('hr-c-notes')});
+  hrTouch(rec,!id); if(!id) hrContracts().push(rec);
+  if(!id && rec.previousContractId){
+    var prev=hrById(hrContracts(),rec.previousContractId);
+    if(prev && prev.status==='active'){ prev.status='renewed'; hrTouch(prev,false); }
+  }
+  hrPersist(id?'update':'create','contract',rec.id,personId,
+    (id?hrT('تعديل عقد ','Updated contract for '):hrT('عقد جديد لـ ','New contract for '))+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hrRenewContract(id){
+  var c=hrById(hrContracts(),id); if(!c) return;
+  hrOpenContractForm('',c.personId,c.id);
+  var s=document.getElementById('hr-c-start'), e=document.getElementById('hr-c-end');
+  if(s&&c.endDate){ var d=new Date(c.endDate+'T00:00:00'); d.setDate(d.getDate()+1); s.value=d.toISOString().slice(0,10); }
+  if(e) e.value='';
+}
+function hrApproveContract(id){
+  var c=hrById(hrContracts(),id); if(!c) return;
+  c.status='active'; c.approvedAt=hrNow(); c.approvedBy=(typeof CU!=='undefined'&&CU)?CU.name:''; hrTouch(c,false);
+  hrPersist('approve','contract',c.id,c.personId,hrT('اعتماد عقد ','Approved contract for ')+hrPersonName(c.personId));
+  renderHR();
+}
+function hrArchiveContract(id){
+  var c=hrById(hrContracts(),id); if(!c) return;
+  c.status='archived'; hrTouch(c,false);
+  hrPersist('archive','contract',c.id,c.personId,hrT('أرشفة عقد ','Archived contract for ')+hrPersonName(c.personId));
+  renderHR();
+}
+
+// ── HR: documents & certifications ──
+function hrDocumentsTable(list,personId){
+  var canAdd=hrCan('hr-documents','add'), canEdit=hrCan('hr-documents','edit');
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hrOpenDocForm(\'\',\''+(personId||'')+'\')">+ '+hrT('مستند/اعتماد','Document/certification')+'</button>':'')
+    +(!personId&&hrCan('hr-documents','export')?'<button class="btn btn-ghost btn-sm" onclick="hrExportCsv(\'documents\')">⬇ CSV</button>':'')
+    +'</div>';
+  if(!list.length) return html+hrEmpty(hrT('لا مستندات مسجلة','No documents recorded'));
+  html+='<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')+'</th><th>'+hrT('المستند','Document')+'</th><th>'
+    +hrT('الرقم','Number')+'</th><th>'+hrT('الإصدار','Issue')+'</th><th>'+hrT('الانتهاء','Expiry')+'</th><th>'
+    +hrT('جهة الإصدار','Issuer')+'</th><th></th></tr></thead><tbody>'
+    +list.slice().sort(function(a,b){return String(a.expiryDate||'9999').localeCompare(String(b.expiryDate||'9999'));}).map(function(d){
+      return '<tr><td><b style="color:#F5F7FA">'+hrEsc(hrPersonName(d.personId))+'</b></td>'
+        +'<td>'+hrEsc(d.title||hrLabel(HR_DOC_TYPES,d.type))
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(hrLabel(HR_DOC_TYPES,d.type))
+        +(d.attachmentRef?' · 📎 '+hrEsc(d.attachmentName||d.attachmentRef):'')+'</div></td>'
+        +'<td dir="ltr">'+hrEsc(hrMask(d.number))+'</td><td>'+hrEsc(d.issueDate||'—')+'</td>'
+        +'<td>'+(d.expiryDate?hrExpiryBadge(d.expiryDate):'—')+'</td><td>'+hrEsc(d.issuer||'—')+'</td>'
+        +'<td style="white-space:nowrap">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hrOpenDocForm(\''+d.id+'\',\''+d.personId+'\')">✏️</button> ':'')
+        +(canEdit&&d.status!=='archived'?'<button class="btn btn-ghost btn-sm" onclick="hrArchiveDoc(\''+d.id+'\')">'+hrT('أرشفة','Archive')+'</button>':'')
+        +'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+  return html;
+}
+function hrRenderDocuments(){
+  var html='<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<select class="fc" style="max-width:220px" onchange="_hrState.dCat=this.value;renderHR()">'
+    +'<option value="">'+hrT('كل الأنواع','All types')+'</option>'+hrEnumOptions(HR_DOC_TYPES,_hrState.dCat)+'</select>'
+    +'<select class="fc" style="max-width:220px" onchange="_hrState.dExpiry=this.value;renderHR()">'
+    +'<option value="">'+hrT('كل الانتهاءات','All expiries')+'</option>'
+    +[['expired',hrT('منتهية','Expired')],['30',hrT('خلال 30 يوم','Within 30 days')],
+      ['60',hrT('خلال 60 يوم','Within 60 days')],['90',hrT('خلال 90 يوم','Within 90 days')]].map(function(o){
+      return '<option value="'+o[0]+'"'+(_hrState.dExpiry===o[0]?' selected':'')+'>'+hrEsc(o[1])+'</option>';}).join('')
+    +'</select></div>';
+  var list=hrDocs().filter(function(d){
+    if(d.status==='archived') return false;
+    if(_hrState.dCat && d.type!==_hrState.dCat) return false;
+    if(_hrState.dExpiry){
+      var days=hrDaysUntil(d.expiryDate); if(days===null) return false;
+      if(_hrState.dExpiry==='expired') return days<0;
+      return days>=0 && days<=parseInt(_hrState.dExpiry,10);
+    }
+    return true;
+  });
+  return html+hrDocumentsTable(list,'');
+}
+function hrOpenDocForm(id,personId){
+  var d=id?hrById(hrDocs(),id):{personId:personId||'',type:'identity',category:'document',status:'active'};
+  if(!d) return;
+  window._hrEditDocId=id||'';
+  hrOpenForm(id?hrT('تعديل مستند','Edit document'):hrT('مستند/اعتماد جديد','New document/certification'),
+    hrField('hr-doc-person',hrT('الشخص *','Person *'),hrSelect('hr-doc-person',
+      hrOptions(hrPeople().filter(function(p){return p.status==='active';}),d.personId,function(p){return p.name;})))
+    +hrField('hr-doc-type',hrT('النوع','Type'),hrSelect('hr-doc-type',hrEnumOptions(HR_DOC_TYPES,d.type)))
+    +hrField('hr-doc-title',hrT('العنوان','Title'),hrInput('hr-doc-title',d.title))
+    +hrField('hr-doc-number',hrT('الرقم (يظهر مقنّعًا)','Number (shown masked)'),hrInput('hr-doc-number',d.number,'text','dir="ltr" autocomplete="off"'))
+    +hrField('hr-doc-issue',hrT('تاريخ الإصدار','Issue date'),hrInput('hr-doc-issue',d.issueDate,'date'))
+    +hrField('hr-doc-expiry',hrT('تاريخ الانتهاء','Expiry date'),hrInput('hr-doc-expiry',d.expiryDate,'date'))
+    +hrField('hr-doc-issuer',hrT('جهة الإصدار','Issuer'),hrInput('hr-doc-issuer',d.issuer))
+    +hrField('hr-doc-attach',hrT('مرجع المرفق (رابط/مسار ملف)','Attachment reference (link/path)'),hrInput('hr-doc-attach',d.attachmentRef,'text','dir="ltr"'))
+    +hrField('hr-doc-attachname',hrT('اسم الملف المرفق','Attachment file name'),hrInput('hr-doc-attachname',d.attachmentName))
+    +hrField('hr-doc-notes',hrT('ملاحظات','Notes'),'<textarea class="fc" id="hr-doc-notes" rows="2">'+hrEsc(d.notes||'')+'</textarea>',true),
+    'hrSaveDoc()');
+}
+function hrSaveDoc(){
+  var id=window._hrEditDocId||'', personId=hrVal('hr-doc-person');
+  if(!personId){ alert(hrT('اختر الشخص','Select person')); return; }
+  var type=hrVal('hr-doc-type');
+  var rec=id?hrById(hrDocs(),id):{id:hrId('hrdoc'),status:'active'};
+  Object.assign(rec,{personId:personId,type:type,category:type==='certification'?'certification':'document',
+    title:hrVal('hr-doc-title'),number:hrVal('hr-doc-number'),issueDate:hrVal('hr-doc-issue'),
+    expiryDate:hrVal('hr-doc-expiry'),issuer:hrVal('hr-doc-issuer'),attachmentRef:hrVal('hr-doc-attach'),
+    attachmentName:hrVal('hr-doc-attachname'),notes:hrVal('hr-doc-notes')});
+  hrTouch(rec,!id); if(!id) hrDocs().push(rec);
+  hrPersist(id?'update':'create','document',rec.id,personId,
+    (id?hrT('تعديل مستند ','Updated document for '):hrT('مستند جديد لـ ','New document for '))+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hrArchiveDoc(id){
+  var d=hrById(hrDocs(),id); if(!d) return;
+  d.status='archived'; hrTouch(d,false);
+  hrPersist('archive','document',d.id,d.personId,hrT('أرشفة مستند ','Archived document for ')+hrPersonName(d.personId));
+  renderHR();
+}
+
 </script>
 </body>
 </html>
