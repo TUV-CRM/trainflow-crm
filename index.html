@@ -1781,6 +1781,7 @@ let DB = {
    hrSchedules: ls('hrSchedules',[]), hrAttendance: ls('hrAttendance',[]), hrLeaveTypes: ls('hrLeaveTypes',[]),
    hrLeaveAdjustments: ls('hrLeaveAdjustments',[]), hrRequests: ls('hrRequests',[]),
    hrSalaryProfiles: ls('hrSalaryProfiles',[]), hrPayrollRuns: ls('hrPayrollRuns',[]), hrAdvances: ls('hrAdvances',[]), hrCommissionRules: ls('hrCommissionRules',[]), hrCommissions: ls('hrCommissions',[]), hrTrainerRates: ls('hrTrainerRates',[]), hrTrainerEarnings: ls('hrTrainerEarnings',[]), hrPayrollSettings: ls('hrPayrollSettings',[]),
+   hrJobOpenings: ls('hrJobOpenings',[]), hrCandidates: ls('hrCandidates',[]), hrInterviews: ls('hrInterviews',[]), hrOffers: ls('hrOffers',[]), hrOnboarding: ls('hrOnboarding',[]), hrOffboarding: ls('hrOffboarding',[]), hrAssets: ls('hrAssets',[]), hrAssetHistory: ls('hrAssetHistory',[]), hrOffboardingSettings: ls('hrOffboardingSettings',[]),
    trainees: ls('trainees',[{id:'tn1',name:'سعد المطيري',company:'أرامكو',course:'OSHA 30 Hrs. General Industry',phone:'+966502222222',start:'2025-06-01',status:'نشط'},{id:'tn2',name:'نورة العتيبي',company:'سابك',course:'BLS – Saudi Heart Association',phone:'+966503333333',start:'2025-05-15',status:'خريج'},{id:'tn3',name:'محمد الغامدي',company:'NEOM',course:'Fire Watch Training (5 Cards + 1 Certificate)',phone:'+966504444444',start:'2025-06-10',status:'نشط'}]),
 };
 
@@ -1799,6 +1800,7 @@ function saveLocal(){
   ss('hrSchedules',DB.hrSchedules||[]); ss('hrAttendance',DB.hrAttendance||[]); ss('hrLeaveTypes',DB.hrLeaveTypes||[]);
   ss('hrLeaveAdjustments',DB.hrLeaveAdjustments||[]); ss('hrRequests',DB.hrRequests||[]);
   ss('hrSalaryProfiles',DB.hrSalaryProfiles||[]); ss('hrPayrollRuns',DB.hrPayrollRuns||[]); ss('hrAdvances',DB.hrAdvances||[]); ss('hrCommissionRules',DB.hrCommissionRules||[]); ss('hrCommissions',DB.hrCommissions||[]); ss('hrTrainerRates',DB.hrTrainerRates||[]); ss('hrTrainerEarnings',DB.hrTrainerEarnings||[]); ss('hrPayrollSettings',DB.hrPayrollSettings||[]);
+  ss('hrJobOpenings',DB.hrJobOpenings||[]); ss('hrCandidates',DB.hrCandidates||[]); ss('hrInterviews',DB.hrInterviews||[]); ss('hrOffers',DB.hrOffers||[]); ss('hrOnboarding',DB.hrOnboarding||[]); ss('hrOffboarding',DB.hrOffboarding||[]); ss('hrAssets',DB.hrAssets||[]); ss('hrAssetHistory',DB.hrAssetHistory||[]); ss('hrOffboardingSettings',DB.hrOffboardingSettings||[]);
 }
 
 // ── Gist sync ──
@@ -1973,6 +1975,15 @@ async function save(){
       hrTrainerRates: mergeArrays(DB.hrTrainerRates||[], remote.hrTrainerRates, []),
       hrTrainerEarnings: mergeArrays(DB.hrTrainerEarnings||[], remote.hrTrainerEarnings, []),
       hrPayrollSettings: mergeArrays(DB.hrPayrollSettings||[], remote.hrPayrollSettings, []),
+      hrJobOpenings: mergeArrays(DB.hrJobOpenings||[], remote.hrJobOpenings, []),
+      hrCandidates: mergeArrays(DB.hrCandidates||[], remote.hrCandidates, []),
+      hrInterviews: mergeArrays(DB.hrInterviews||[], remote.hrInterviews, []),
+      hrOffers: mergeArrays(DB.hrOffers||[], remote.hrOffers, []),
+      hrOnboarding: mergeArrays(DB.hrOnboarding||[], remote.hrOnboarding, []),
+      hrOffboarding: mergeArrays(DB.hrOffboarding||[], remote.hrOffboarding, []),
+      hrAssets: mergeArrays(DB.hrAssets||[], remote.hrAssets, []),
+      hrAssetHistory: mergeArrays(DB.hrAssetHistory||[], remote.hrAssetHistory, []),
+      hrOffboardingSettings: mergeArrays(DB.hrOffboardingSettings||[], remote.hrOffboardingSettings, []),
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2362,7 +2373,7 @@ async function loadFromGist(){
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
     // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
-    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings'].forEach(function(k){
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings','hrJobOpenings','hrCandidates','hrInterviews','hrOffers','hrOnboarding','hrOffboarding','hrAssets','hrAssetHistory','hrOffboardingSettings'].forEach(function(k){
       if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
     });
     if(data.sessionTraining){
@@ -2959,7 +2970,7 @@ function buildSidebar(){
       if(ch.page==='hr' && CU && CU.dept==='ops') return true; // HR Batch 1: ops admin always sees HR
       if(ch.key==='hr-self') return true; // HR Batch 2: self-service for every linked employee (own data only)
       if((ch.key==='hr-attendance'||ch.key==='hr-requests') && typeof hr2IsManager==='function' && hr2IsManager()) return true; // manager team view
-      if(['hr-payroll','hr-advances','hr-entitlements'].includes(ch.key))
+      if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets'].includes(ch.key))
         return typeof hrCan==='function' && hrCan(ch.key,'view'); // HR Batch 3: explicit grant only
       // Check old page-level permission
       if(!CU.pages.includes(ch.page)) return false;
@@ -20584,6 +20595,7 @@ function collectBackupData(){
     hrSchedules: DB.hrSchedules || [], hrAttendance: DB.hrAttendance || [], hrLeaveTypes: DB.hrLeaveTypes || [],
     hrLeaveAdjustments: DB.hrLeaveAdjustments || [], hrRequests: DB.hrRequests || [],
     hrSalaryProfiles: DB.hrSalaryProfiles || [], hrPayrollRuns: DB.hrPayrollRuns || [], hrAdvances: DB.hrAdvances || [], hrCommissionRules: DB.hrCommissionRules || [], hrCommissions: DB.hrCommissions || [], hrTrainerRates: DB.hrTrainerRates || [], hrTrainerEarnings: DB.hrTrainerEarnings || [], hrPayrollSettings: DB.hrPayrollSettings || [],
+    hrJobOpenings: DB.hrJobOpenings || [], hrCandidates: DB.hrCandidates || [], hrInterviews: DB.hrInterviews || [], hrOffers: DB.hrOffers || [], hrOnboarding: DB.hrOnboarding || [], hrOffboarding: DB.hrOffboarding || [], hrAssets: DB.hrAssets || [], hrAssetHistory: DB.hrAssetHistory || [], hrOffboardingSettings: DB.hrOffboardingSettings || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
     backedUpBy: CU ? CU.name : 'System'
@@ -23180,11 +23192,15 @@ var TF_GUIDE_DATA = {
       {key:'hr-payroll',label:'الرواتب ومسير الرواتب',icon:'💰',page:'hr'},
       {key:'hr-advances',label:'السلف',icon:'🧾',page:'hr'},
       {key:'hr-entitlements',label:'العمولات ومستحقات المدربين',icon:'🎯',page:'hr'},
+      {key:'hr-recruitment',label:'التوظيف',icon:'🧲',page:'hr'},
+      {key:'hr-onboarding',label:'التهيئة',icon:'🌱',page:'hr'},
+      {key:'hr-offboarding',label:'إنهاء الخدمة وإخلاء الطرف',icon:'🚪',page:'hr'},
+      {key:'hr-assets',label:'العهد والأصول',icon:'🎒',page:'hr'},
       {key:'hr-self',label:'طلباتي',icon:'🙋',page:'hr'}
     ]});
   }
   if(typeof PERM_MAP!=='undefined'){
-    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-payroll','الرواتب ومسير الرواتب'],['hr-advances','السلف'],['hr-entitlements','العمولات ومستحقات المدربين'],['hr-self','طلباتي (خدمة ذاتية)']]
+    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-payroll','الرواتب ومسير الرواتب'],['hr-advances','السلف'],['hr-entitlements','العمولات ومستحقات المدربين'],['hr-recruitment','التوظيف'],['hr-onboarding','التهيئة'],['hr-offboarding','إنهاء الخدمة وإخلاء الطرف'],['hr-assets','العهد والأصول'],['hr-self','طلباتي (خدمة ذاتية)']]
       .forEach(function(p){ PERM_MAP[p[0]]={label:p[1],section:'الموارد البشرية'}; });
   }
   if(typeof ALL_PAGES!=='undefined' && !ALL_PAGES.some(function(p){return p.key==='hr';}))
@@ -23252,7 +23268,7 @@ function hrCan(childKey,action){
   var perms=(typeof getUserPerms==='function')?getUserPerms(CU.id):null;
   // HR Batch 3: salary/payroll children need an EXPLICIT granular grant;
   // a bare 'hr' page grant must never expose salaries or bank data.
-  if(['hr-payroll','hr-advances','hr-entitlements'].includes(childKey)
+  if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets'].includes(childKey)
      && !(perms && perms.pages && perms.pages.length)) return false;
   if(perms && perms.pages && perms.pages.length){
     if(!perms.pages.includes(childKey)) return false;
@@ -23368,7 +23384,7 @@ function hrKpi(label,value,color,sub){
     +(sub?'<div class="kpi-change" style="color:#6A85A5">'+hrEsc(sub)+'</div>':'')+'</div>';
 }
 function hrTabFromChild(){
-  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-payroll':'payroll','hr-advances':'advances','hr-entitlements':'entitlements','hr-self':'self'};
+  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-payroll':'payroll','hr-advances':'advances','hr-entitlements':'entitlements','hr-recruitment':'recruitment','hr-onboarding':'onboarding','hr-offboarding':'offboarding','hr-assets':'assets','hr-self':'self'};
   return map[(typeof currentChildKey!=='undefined'?currentChildKey:'')] || _hrState.tab || 'dashboard';
 }
 function hrSetTab(tab){
@@ -23417,6 +23433,8 @@ function renderHR(){
     ['requests','📝',hrT('الطلبات والاعتمادات','Requests & Approvals')],
     ['payroll','💰',hrT('الرواتب ومسير الرواتب','Payroll')],['advances','🧾',hrT('السلف','Advances')],
     ['entitlements','🎯',hrT('العمولات ومستحقات المدربين','Commissions & Trainer Earnings')],
+    ['recruitment','🧲',hrT('التوظيف','Recruitment')],['onboarding','🌱',hrT('التهيئة','Onboarding')],
+    ['offboarding','🚪',hrT('إنهاء الخدمة','Offboarding')],['assets','🎒',hrT('العهد والأصول','Assets & Custody')],
     ['self','🙋',hrT('طلباتي','My Requests')]];
   var head='<div class="page-header"><div><div class="page-title">🧑‍💼 '+hrT('الموارد البشرية','Human Resources')+'</div>'
     +'<div class="page-sub">'+hrT('ملفات الأشخاص والأقسام والعقود والمستندات والانتهاءات','People, org, contracts, documents and expiries')+'</div></div></div>'
@@ -23436,6 +23454,10 @@ function renderHR(){
   else if(tab==='payroll') body=hr3RenderPayroll();
   else if(tab==='advances') body=hr3RenderAdvances();
   else if(tab==='entitlements') body=hr3RenderEntitlements();
+  else if(tab==='recruitment') body=hr4RenderRecruitment();
+  else if(tab==='onboarding') body=hr4RenderOnboarding();
+  else if(tab==='offboarding') body=hr4RenderOffboarding();
+  else if(tab==='assets') body=hr4RenderAssets();
   else if(tab==='self') body=hr2RenderSelf();
   pg.innerHTML=head+body;
 }
@@ -23454,6 +23476,7 @@ function hrRenderDashboard(){
     +hrKpi(hrT('مستندات ناقصة','Missing documents'),missing.reduce(function(a,x){return a+x.m.length;},0),missing.length?'#C9A84C':'#1A8A5A')
     +(typeof hr2DashboardKpis==='function'?hr2DashboardKpis():'')
     +(typeof hr3DashboardKpis==='function'?hr3DashboardKpis():'')
+    +(typeof hr4DashboardKpis==='function'?hr4DashboardKpis():'')
     +'</div>';
   if(!people.length) html+=hrEmpty(hrT('لا توجد ملفات أشخاص بعد. ابدأ بإضافة أول موظف أو متعاون من تبويب «الموظفون والمتعاونون».',
     'No people yet. Add the first employee or collaborator from the People tab.'));
@@ -23543,7 +23566,7 @@ function hrRenderProfile(id){
   var user=p.userId?(typeof getDynUsers==='function'?hrById(getDynUsers(),p.userId):null):null;
   var tabs=[['summary',hrT('الملخص','Summary')],['personal',hrT('البيانات والتواصل','Personal & contact')],
     ['employment',hrT('الوظيفة والعقود','Employment & contracts')],['documents',hrT('المستندات','Documents')],
-    ['activity',hrT('سجل النشاط','Activity')]];
+    ['custody',hrT('العهدة','Custody')],['activity',hrT('سجل النشاط','Activity')]];
   var html='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     +'<button class="btn btn-ghost btn-sm" onclick="_hrState.personId=null;renderHR()">← '+hrT('عودة للقائمة','Back')+'</button>'
     +'<div style="flex:1"><div style="color:#F5F7FA;font-size:18px;font-weight:800">'+hrEsc(p.name)+'</div>'
@@ -23591,6 +23614,8 @@ function hrRenderProfile(id){
       +hrT('مستندات إلزامية ناقصة: ','Missing required documents: ')
       +miss.map(function(x){return hrEsc(hrLabel(HR_DOC_TYPES,x));}).join('، ')+'</div>';
     html+=hrDocumentsTable(hrDocs().filter(function(d){return d.personId===p.id;}),p.id);
+  } else if(t==='custody'){
+    html+=(typeof hr4CustodyHtml==='function')?hr4CustodyHtml(p.id):hrEmpty(hrT('لا عهدة','No custody'));
   } else {
     var acts=hrAudit().filter(function(a){return a.personId===p.id;});
     html+=acts.length?'<div class="card">'+acts.map(function(a){
@@ -24663,6 +24688,7 @@ function hr2RenderRequests(){
     +(inbox.length?inbox.map(function(r){return hr2RequestRow(r,true);}).join('')
       :'<div style="color:#6A85A5">'+hrT('لا طلبات بانتظار اعتمادك.','Nothing awaiting your approval.')+'</div>')
     +'</div>';
+  if(typeof hr4ApprovalsHtml==='function') html+=hr4ApprovalsHtml();
   var list=hr2Requests().filter(function(r){
     if(!scopedIds.includes(r.personId)&&!(me&&r.personId===me.id)) return false;
     if(_hr2State.reqStatus&&r.status!==_hr2State.reqStatus) return false;
@@ -24732,6 +24758,7 @@ function hr2RenderSelf(){
       :'<div style="color:#6A85A5">'+hrT('لا مستندات تنتهي خلال 90 يومًا.','No documents expiring within 90 days.')+'</div>')
     +'</div>';
   if(typeof hr3SelfSection==='function') html+=hr3SelfSection(me);
+  if(typeof hr4SelfSection==='function') html+=hr4SelfSection(me);
   var team=hr2TeamIds(me.id);
   if(team.length){
     var inbox=hr2PendingForMe();
@@ -26188,6 +26215,1222 @@ function hr3SelfSection(me){
       +myEarn.map(function(e){return hr3EntRow('earning',e);}).join('')
       +'</div>';
   }
+  return html;
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR MODULE — Batch 4: recruitment, onboarding, offboarding/end of
+//  service, assets/custody. Salary/offer/settlement amounts: ops or
+//  explicit payroll/approve grant only; candidate contact masked
+//  without edit permission. End-of-service is a CONFIGURABLE estimate
+//  (editable policy settings, not a legal claim). CVs are reference
+//  text only. No hard delete; archive/cancel by status.
+// ════════════════════════════════════════════════════════════════════
+var _hr4State={candStage:'',candOpening:'',assetStatus:'',offStatus:''};
+var HR4_OPEN_STATUS={draft:['مسودة','Draft'],pending_approval:['بانتظار الاعتماد','Pending approval'],
+  open:['مفتوحة','Open'],on_hold:['موقوفة مؤقتًا','On hold'],filled:['تم شغلها','Filled'],
+  closed:['مغلقة','Closed'],archived:['مؤرشفة','Archived']};
+var HR4_STAGES={new:['جديد','New'],screening:['فرز','Screening'],interview1:['مقابلة أولى','First interview'],
+  technical:['مقابلة فنية','Technical interview'],test:['اختبار/جلسة تجريبية','Test / trial session'],
+  offer:['عرض عمل','Offer'],accepted:['قبل العرض','Accepted'],hired:['تم تعيينه','Hired'],
+  rejected:['مرفوض','Rejected'],waitlist:['قائمة انتظار','Waitlist']};
+var HR4_OFFER_STATUS={draft:['مسودة','Draft'],sent:['مرسل','Sent'],accepted:['مقبول','Accepted'],
+  declined:['مرفوض','Declined'],expired:['منتهٍ','Expired'],archived:['مؤرشف','Archived']};
+var HR4_TASK_STATUS={pending:['معلقة','Pending'],in_progress:['جارية','In progress'],
+  done:['منجزة','Done'],skipped:['تم تخطيها','Skipped']};
+var HR4_OFF_TYPES={resignation:['استقالة','Resignation'],termination:['إنهاء من جهة العمل','Termination'],
+  contract_end:['انتهاء عقد','Contract end'],retirement:['تقاعد','Retirement'],other:['أخرى','Other']};
+var HR4_OFF_STATUS={draft:['مسودة','Draft'],pending_approval:['بانتظار الاعتماد','Pending approval'],
+  approved:['معتمدة','Approved'],completed:['مكتملة','Completed'],cancelled:['ملغاة','Cancelled']};
+var HR4_ASSET_STATUS={available:['متاحة','Available'],assigned:['مسلمة لموظف','Assigned'],
+  maintenance:['صيانة','Maintenance'],lost:['مفقودة','Lost'],damaged:['تالفة','Damaged'],
+  retired:['مستبعدة','Retired'],archived:['مؤرشفة','Archived']};
+var HR4_CLEARANCE=[['department','إخلاء القسم','Department clearance'],
+  ['finance','إخلاء المالية','Finance clearance'],['it','تقنية المعلومات وتعطيل الحساب','IT / account disable'],
+  ['assets','إرجاع العهد','Assets return'],['documents','المستندات','Documents']];
+var HR4_DEFAULT_TASKS=['توقيع العقد واستكمال المستندات','إنشاء حساب النظام والبريد',
+  'تسليم العهدة','تعريف بالقسم والفريق','تدريب سلامة/جودة','اجتماعات تعريفية',
+  'خطة أول 30 يوم','مراجعة 60 يوم','مراجعة 90 يوم'];
+
+function hr4Openings(){ return hrArr('hrJobOpenings'); }
+function hr4Candidates(){ return hrArr('hrCandidates'); }
+function hr4Interviews(){ return hrArr('hrInterviews'); }
+function hr4Offers(){ return hrArr('hrOffers'); }
+function hr4Onboarding(){ return hrArr('hrOnboarding'); }
+function hr4Offboarding(){ return hrArr('hrOffboarding'); }
+function hr4Assets(){ return hrArr('hrAssets'); }
+function hr4AssetHistory(){ return hrArr('hrAssetHistory'); }
+function hr4CanSeeMoney(){
+  if(typeof CU==='undefined'||!CU) return false;
+  return CU.dept==='ops'||hrCan('hr-payroll','view')||hrCan('hr-recruitment','approve')
+    ||hrCan('hr-offboarding','approve');
+}
+function hr4Money(n){ return hr4CanSeeMoney()?hr3Money(n):'••••'; }
+function hr4MaskContact(v){
+  v=String(v||''); if(!v) return '—';
+  if(hrCan('hr-recruitment','edit')||(typeof CU!=='undefined'&&CU&&CU.dept==='ops')) return v;
+  if(v.indexOf('@')>0){ var p=v.split('@'); return p[0].slice(0,2)+'•••@'+p[1]; }
+  return hrMask(v);
+}
+function hr4EosSettings(){
+  var arr=hrArr('hrOffboardingSettings');
+  var s=arr.find(function(x){return x.id==='hr_eos_settings';});
+  if(!s){ s={id:'hr_eos_settings',firstYears:5,firstFraction:0.5,afterFraction:1,
+    resignUnder2:0,resign2to5:0.333,resign5to10:0.667,resign10plus:1};
+    hrTouch(s,true); arr.push(s); }
+  return s;
+}
+function hr4YearsService(hireDate,lastDay){
+  if(!hireDate||!lastDay) return 0;
+  var ms=new Date(lastDay+'T00:00:00')-new Date(hireDate+'T00:00:00');
+  return Math.max(0,Math.round(ms/86400000/365.25*100)/100);
+}
+function hr4EosEstimate(years,monthlyWage,type){
+  var s=hr4EosSettings();
+  var first=Math.min(years,+s.firstYears||0), after=Math.max(0,years-first);
+  var base=monthlyWage*(first*(+s.firstFraction||0)+after*(+s.afterFraction||0));
+  var factor=1;
+  if(type==='resignation'){
+    factor=years<2?(+s.resignUnder2||0):years<5?(+s.resign2to5||0)
+      :years<10?(+s.resign5to10||0):(+s.resign10plus||0);
+  }
+  return hr3Round(base*factor);
+}
+function hr4Settlement(person,offCase){
+  var lastDay=(offCase&&offCase.lastWorkingDay)||hrToday();
+  var profile=(typeof hr3ProfileFor==='function')?hr3ProfileFor(person.id,lastDay):null;
+  var gross=profile?hr3Gross(profile):0;
+  var divisor=(typeof hr3Settings==='function')?(+hr3Settings().dailyRateDivisor||30):30;
+  var dailyRate=gross?hr3Round(gross/divisor):0;
+  var leaveDays=0;
+  if(typeof hr2Balance==='function'&&typeof hr2EnsureLeaveTypes==='function'){
+    hr2EnsureLeaveTypes();
+    leaveDays=hr2Balance(person.id,'lt_annual',+lastDay.slice(0,4)).remaining;
+  }
+  var leaveValue=hr3Round(Math.max(0,leaveDays)*dailyRate);
+  var advances=(typeof hr3Advances==='function')?hr3Advances()
+    .filter(function(a){return a.personId===person.id&&a.status==='approved';})
+    .reduce(function(s,a){return s+hr3AdvanceRemaining(a);},0):0;
+  var commissions=(typeof hr3Commissions==='function')?hr3Commissions()
+    .filter(function(c){return c.personId===person.id&&c.status==='approved';})
+    .reduce(function(s,c){return s+(+c.amount||0);},0):0;
+  var earnings=(typeof hr3Earnings==='function')?hr3Earnings()
+    .filter(function(e){return e.personId===person.id&&e.status==='approved';})
+    .reduce(function(s,e){return s+(+e.amount||0);},0):0;
+  var years=hr4YearsService(person.hireDate,lastDay);
+  var eos=hr4EosEstimate(years,gross,offCase?offCase.type:'other');
+  var net=hr3Round(leaveValue+eos+commissions+earnings-advances);
+  return {gross:gross,dailyRate:dailyRate,leaveDays:leaveDays,leaveValue:leaveValue,
+    advances:hr3Round(advances),commissions:hr3Round(commissions),
+    earnings:hr3Round(earnings),years:years,eos:eos,net:net,hasProfile:!!profile};
+}
+function hr4UnreturnedAssets(personId){
+  return hr4Assets().filter(function(a){
+    return a.assignedTo===personId&&a.status==='assigned';});
+}
+function hr4AssetLog(assetId,action,fromId,toId,note){
+  hr4AssetHistory().unshift(hrTouch({id:hrId('hrah'),assetId:assetId,action:action,
+    fromPersonId:fromId||'',toPersonId:toId||'',note:note||'',at:hrNow()},true));
+}
+
+// ── Recruitment: openings ──
+function hr4OpeningForm(id){
+  if(!hrCan('hr-recruitment',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var o=id?hrById(hr4Openings(),id):null; if(id&&!o) return;
+  o=o||{title:'',departmentId:'',jobTitleId:'',headcount:1,type:'employee',location:'',
+    salaryMin:'',salaryMax:'',description:'',requirements:'',status:'draft'};
+  var body=hrField('hr4-o-title',hrT('عنوان الوظيفة','Job title'),hrInput('hr4-o-title',o.title))
+    +hrField('hr4-o-dept',hrT('القسم','Department'),hrSelect('hr4-o-dept',
+      hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),o.departmentId,function(d){return d.name;})))
+    +hrField('hr4-o-job',hrT('المسمى الوظيفي','Job title record'),hrSelect('hr4-o-job',
+      hrOptions(hrJobs().filter(function(j){return j.status!=='archived';}),o.jobTitleId,function(j){return j.title;})))
+    +hrField('hr4-o-head',hrT('العدد المطلوب','Headcount'),hrInput('hr4-o-head',o.headcount,'number','min="1"'))
+    +hrField('hr4-o-type',hrT('نوع التعيين','Hire type'),hrSelect('hr4-o-type',hrEnumOptions(HR_TYPES,o.type)))
+    +hrField('hr4-o-loc',hrT('الموقع','Location'),hrInput('hr4-o-loc',o.location))
+    +hrField('hr4-o-min',hrT('الراتب من (اختياري)','Salary from (optional)'),hrInput('hr4-o-min',o.salaryMin,'number','min="0"'))
+    +hrField('hr4-o-max',hrT('الراتب إلى (اختياري)','Salary to (optional)'),hrInput('hr4-o-max',o.salaryMax,'number','min="0"'))
+    +hrField('hr4-o-desc',hrT('الوصف','Description'),'<textarea class="fc" id="hr4-o-desc" rows="3">'+hrEsc(o.description)+'</textarea>',true)
+    +hrField('hr4-o-req',hrT('المتطلبات','Requirements'),'<textarea class="fc" id="hr4-o-req" rows="3">'+hrEsc(o.requirements)+'</textarea>',true);
+  hrOpenForm(id?hrT('تعديل وظيفة شاغرة','Edit opening'):hrT('وظيفة شاغرة جديدة','New job opening'),
+    body,"hr4SaveOpening('"+(id||'')+"')");
+}
+function hr4SaveOpening(id){
+  var title=hrVal('hr4-o-title'); if(!title){ alert(hrT('أدخل عنوان الوظيفة','Enter a title')); return; }
+  var o=id?hrById(hr4Openings(),id):null; var isNew=!o;
+  if(isNew){ o={id:hrId('hrop'),status:'draft',requestedBy:(typeof CU!=='undefined'&&CU)?CU.id:'',
+    requestedByName:(typeof CU!=='undefined'&&CU)?CU.name:'',openedAt:'',filledAt:''}; hr4Openings().push(o); }
+  o.title=title; o.departmentId=hrVal('hr4-o-dept'); o.jobTitleId=hrVal('hr4-o-job');
+  o.headcount=Math.max(1,+hrVal('hr4-o-head')||1); o.type=hrVal('hr4-o-type')||'employee';
+  o.location=hrVal('hr4-o-loc');
+  o.salaryMin=hrVal('hr4-o-min')===''?null:+hrVal('hr4-o-min');
+  o.salaryMax=hrVal('hr4-o-max')===''?null:+hrVal('hr4-o-max');
+  o.description=hrVal('hr4-o-desc'); o.requirements=hrVal('hr4-o-req');
+  hrTouch(o,isNew);
+  hrPersist(isNew?'create':'update','jobOpening',o.id,'',
+    (isNew?hrT('إنشاء وظيفة شاغرة: ','Opening created: '):hrT('تعديل وظيفة شاغرة: ','Opening updated: '))+o.title);
+  hrCloseForm(); renderHR();
+}
+function hr4OpeningStatus(id,status){
+  var o=hrById(hr4Openings(),id); if(!o) return;
+  if(status==='open'&&o.status==='pending_approval'&&!hrCan('hr-recruitment','approve')){
+    alert(hrT('اعتماد الوظيفة يحتاج صلاحية اعتماد','Approving an opening needs approve permission')); return; }
+  if(status==='pending_approval'&&!hrCan('hr-recruitment','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(['on_hold','closed','archived','filled'].includes(status)&&!hrCan('hr-recruitment','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  o.status=status;
+  if(status==='open'&&!o.openedAt) o.openedAt=hrToday();
+  if(status==='filled') o.filledAt=hrToday();
+  hrTouch(o,false);
+  hrPersist('update','jobOpening',o.id,'',hrT('حالة الوظيفة «','Opening "')+o.title+'»: '+hrLabel(HR4_OPEN_STATUS,status));
+  renderHR();
+}
+
+// ── Recruitment: candidates ──
+function hr4CandidateDupe(data,excludeId){
+  var email=String(data.email||'').trim().toLowerCase();
+  var phone=String(data.phone||'').replace(/\D/g,'');
+  var idn=String(data.idNumber||'').trim();
+  return hr4Candidates().find(function(c){
+    if(c.id===excludeId||c.stage==='rejected') return false;
+    if(email&&String(c.email||'').trim().toLowerCase()===email) return true;
+    if(phone&&String(c.phone||'').replace(/\D/g,'')===phone) return true;
+    if(idn&&String(c.idNumber||'').trim()===idn) return true;
+    return false;
+  })||null;
+}
+function hr4CandidateForm(id,openingId){
+  if(!hrCan('hr-recruitment',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=id?hrById(hr4Candidates(),id):null; if(id&&!c) return;
+  c=c||{name:'',email:'',phone:'',idNumber:'',source:'',cvRef:'',expectedSalary:'',
+    openingId:openingId||'',rating:0,notes:''};
+  var body=hrField('hr4-c-name',hrT('الاسم','Name'),hrInput('hr4-c-name',c.name))
+    +hrField('hr4-c-opening',hrT('الوظيفة','Opening'),hrSelect('hr4-c-opening',
+      hrOptions(hr4Openings().filter(function(o){return o.status!=='archived';}),c.openingId,function(o){return o.title;})))
+    +hrField('hr4-c-email',hrT('البريد','Email'),hrInput('hr4-c-email',c.email,'email'))
+    +hrField('hr4-c-phone',hrT('الهاتف','Phone'),hrInput('hr4-c-phone',c.phone,'tel'))
+    +hrField('hr4-c-idn',hrT('رقم الهوية (اختياري)','ID number (optional)'),hrInput('hr4-c-idn',c.idNumber))
+    +hrField('hr4-c-source',hrT('المصدر','Source'),hrInput('hr4-c-source',c.source))
+    +hrField('hr4-c-cv',hrT('مرجع السيرة الذاتية (رابط/اسم ملف)','CV reference (link/file name)'),hrInput('hr4-c-cv',c.cvRef))
+    +hrField('hr4-c-salary',hrT('الراتب المتوقع','Expected salary'),hrInput('hr4-c-salary',c.expectedSalary,'number','min="0"'))
+    +hrField('hr4-c-rating',hrT('التقييم العام (0-5)','Overall rating (0-5)'),hrInput('hr4-c-rating',c.rating,'number','min="0" max="5" step="0.5"'))
+    +hrField('hr4-c-notes',hrT('ملاحظات','Notes'),'<textarea class="fc" id="hr4-c-notes" rows="2">'+hrEsc(c.notes)+'</textarea>',true);
+  hrOpenForm(id?hrT('تعديل مرشح','Edit candidate'):hrT('مرشح جديد','New candidate'),
+    body,"hr4SaveCandidate('"+(id||'')+"')");
+}
+function hr4SaveCandidate(id){
+  var name=hrVal('hr4-c-name'); if(!name){ alert(hrT('أدخل اسم المرشح','Enter candidate name')); return; }
+  var data={name:name,openingId:hrVal('hr4-c-opening'),email:hrVal('hr4-c-email'),
+    phone:hrVal('hr4-c-phone'),idNumber:hrVal('hr4-c-idn'),source:hrVal('hr4-c-source'),
+    cvRef:hrVal('hr4-c-cv'),expectedSalary:hrVal('hr4-c-salary')===''?null:+hrVal('hr4-c-salary'),
+    rating:Math.min(5,Math.max(0,+hrVal('hr4-c-rating')||0)),notes:hrVal('hr4-c-notes')};
+  var dupe=hr4CandidateDupe(data,id);
+  if(dupe){ alert(hrT('يوجد مرشح بنفس البريد/الهاتف/الهوية: ','Duplicate candidate (email/phone/ID): ')+dupe.name); return; }
+  var c=id?hrById(hr4Candidates(),id):null; var isNew=!c;
+  if(isNew){ c={id:hrId('hrca'),stage:'new',stageHistory:[{stage:'new',at:hrNow(),
+    actor:(typeof CU!=='undefined'&&CU)?CU.name:'',note:''}],convertedPersonId:'',rejectReason:''};
+    hr4Candidates().push(c); }
+  Object.assign(c,data); hrTouch(c,isNew);
+  hrPersist(isNew?'create':'update','candidate',c.id,'',
+    (isNew?hrT('مرشح جديد: ','Candidate added: '):hrT('تعديل مرشح: ','Candidate updated: '))+c.name);
+  hrCloseForm(); renderHR();
+}
+function hr4SetStage(candidateId,stage,note){
+  var c=hrById(hr4Candidates(),candidateId); if(!c||!HR4_STAGES[stage]) return false;
+  if(c.stage==='hired'&&stage!=='hired') return false; // hired is terminal here
+  c.stage=stage;
+  c.stageHistory=c.stageHistory||[];
+  c.stageHistory.push({stage:stage,at:hrNow(),actor:(typeof CU!=='undefined'&&CU)?CU.name:'',note:note||''});
+  hrTouch(c,false);
+  return true;
+}
+function hr4MoveCandidate(id){
+  if(!hrCan('hr-recruitment','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Candidates(),id); if(!c) return;
+  var body=hrField('hr4-m-stage',hrT('المرحلة الجديدة','New stage'),
+      hrSelect('hr4-m-stage',hrEnumOptions(HR4_STAGES,c.stage)))
+    +hrField('hr4-m-note',hrT('ملاحظة / سبب الرفض','Note / rejection reason'),hrInput('hr4-m-note',''),true);
+  hrOpenForm(hrT('نقل مرحلة: ','Move stage: ')+c.name,body,"hr4SaveMove('"+id+"')");
+}
+function hr4SaveMove(id){
+  var stage=hrVal('hr4-m-stage'), note=hrVal('hr4-m-note');
+  var c=hrById(hr4Candidates(),id); if(!c) return;
+  if(stage==='rejected') c.rejectReason=note;
+  if(!hr4SetStage(id,stage,note)){ alert(hrT('لا يمكن نقل مرشح تم تعيينه','A hired candidate cannot be moved')); return; }
+  hrPersist('update','candidate',id,'',hrT('مرحلة المرشح ','Candidate stage ')+c.name+': '+hrLabel(HR4_STAGES,stage));
+  hrCloseForm(); renderHR();
+}
+</script>
+<script>
+// ── Interviews & offers ──
+function hr4InterviewForm(candidateId){
+  if(!hrCan('hr-recruitment','add')&&!hrCan('hr-recruitment','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return;
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr4-i-date',hrT('التاريخ','Date'),hrInput('hr4-i-date',hrToday(),'date'))
+    +hrField('hr4-i-time',hrT('الوقت','Time'),hrInput('hr4-i-time','','time'))
+    +hrField('hr4-i-type',hrT('النوع','Type'),hrSelect('hr4-i-type',
+      '<option value="screening">'+hrT('فرز','Screening')+'</option>'
+      +'<option value="interview1">'+hrT('مقابلة أولى','First interview')+'</option>'
+      +'<option value="technical">'+hrT('فنية','Technical')+'</option>'
+      +'<option value="test">'+hrT('اختبار/جلسة تجريبية','Test / trial')+'</option>'))
+    +hrField('hr4-i-who',hrT('المقابِل','Interviewer'),hrSelect('hr4-i-who',
+      hrOptions(people,'',function(p){return p.name;})))
+    +hrField('hr4-i-tech',hrT('فني (0-5)','Technical (0-5)'),hrInput('hr4-i-tech','','number','min="0" max="5" step="0.5"'))
+    +hrField('hr4-i-comm',hrT('تواصل (0-5)','Communication (0-5)'),hrInput('hr4-i-comm','','number','min="0" max="5" step="0.5"'))
+    +hrField('hr4-i-exp',hrT('خبرة (0-5)','Experience (0-5)'),hrInput('hr4-i-exp','','number','min="0" max="5" step="0.5"'))
+    +hrField('hr4-i-rec',hrT('التوصية','Recommendation'),hrSelect('hr4-i-rec',
+      '<option value="pending">'+hrT('بانتظار','Pending')+'</option>'
+      +'<option value="proceed">'+hrT('متابعة','Proceed')+'</option>'
+      +'<option value="hold">'+hrT('تعليق','Hold')+'</option>'
+      +'<option value="reject">'+hrT('رفض','Reject')+'</option>'))
+    +hrField('hr4-i-notes',hrT('ملاحظات','Notes'),'<textarea class="fc" id="hr4-i-notes" rows="2"></textarea>',true);
+  hrOpenForm(hrT('مقابلة: ','Interview: ')+c.name,body,"hr4SaveInterview('"+candidateId+"')");
+}
+function hr4SaveInterview(candidateId){
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return;
+  var scores={technical:+hrVal('hr4-i-tech')||0,communication:+hrVal('hr4-i-comm')||0,
+    experience:+hrVal('hr4-i-exp')||0};
+  var vals=Object.values(scores).filter(function(v){return v>0;});
+  var iv=hrTouch({id:hrId('hriv'),candidateId:candidateId,openingId:c.openingId||'',
+    date:hrVal('hr4-i-date')||hrToday(),time:hrVal('hr4-i-time'),type:hrVal('hr4-i-type'),
+    interviewerId:hrVal('hr4-i-who'),scores:scores,
+    overall:vals.length?Math.round(vals.reduce(function(a,b){return a+b;},0)/vals.length*10)/10:0,
+    recommendation:hrVal('hr4-i-rec'),notes:hrVal('hr4-i-notes')},true);
+  hr4Interviews().push(iv);
+  if(['screening','interview1','technical','test'].includes(iv.type)
+     &&!['hired','rejected','accepted'].includes(c.stage))
+    hr4SetStage(candidateId,iv.type,hrT('مقابلة مجدولة','Interview scheduled'));
+  hrPersist('create','interview',iv.id,'',hrT('مقابلة للمرشح ','Interview for ')+c.name+' — '+iv.date);
+  hrCloseForm(); renderHR();
+}
+function hr4OfferForm(candidateId){
+  if(!hrCan('hr-recruitment','add')&&!hrCan('hr-recruitment','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return;
+  var body=hrField('hr4-f-basic',hrT('الراتب الأساسي','Basic salary'),hrInput('hr4-f-basic',c.expectedSalary||'','number','min="0"'))
+    +hrField('hr4-f-allow',hrT('البدلات','Allowances'),hrInput('hr4-f-allow','','number','min="0"'))
+    +hrField('hr4-f-start',hrT('تاريخ البدء','Start date'),hrInput('hr4-f-start','','date'))
+    +hrField('hr4-f-expiry',hrT('انتهاء العرض','Offer expiry'),hrInput('hr4-f-expiry','','date'))
+    +hrField('hr4-f-notes',hrT('ملاحظات','Notes'),hrInput('hr4-f-notes',''),true);
+  hrOpenForm(hrT('عرض عمل: ','Offer: ')+c.name,body,"hr4SaveOffer('"+candidateId+"')");
+}
+function hr4SaveOffer(candidateId){
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return;
+  var of=hrTouch({id:hrId('hrof'),candidateId:candidateId,openingId:c.openingId||'',
+    basic:+hrVal('hr4-f-basic')||0,allowances:+hrVal('hr4-f-allow')||0,
+    startDate:hrVal('hr4-f-start'),expiryDate:hrVal('hr4-f-expiry'),
+    status:'sent',notes:hrVal('hr4-f-notes')},true);
+  hr4Offers().push(of);
+  hr4SetStage(candidateId,'offer',hrT('أُرسل عرض عمل','Offer sent'));
+  hrPersist('create','offer',of.id,'',hrT('عرض عمل للمرشح ','Offer for ')+c.name);
+  hrCloseForm(); renderHR();
+}
+function hr4OfferStatus(offerId,status){
+  if(!hrCan('hr-recruitment','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var of=hrById(hr4Offers(),offerId); if(!of) return;
+  of.status=status; hrTouch(of,false);
+  if(status==='accepted') hr4SetStage(of.candidateId,'accepted',hrT('قبل العرض','Offer accepted'));
+  if(status==='declined') hr4SetStage(of.candidateId,'waitlist',hrT('رفض العرض','Offer declined'));
+  var c=hrById(hr4Candidates(),of.candidateId);
+  hrPersist('update','offer',offerId,'',hrT('حالة العرض ','Offer ')+(c?c.name:'')+': '+hrLabel(HR4_OFFER_STATUS,status));
+  renderHR();
+}
+// Convert hired candidate → person + draft contract + onboarding. Idempotent.
+function hr4ConvertCandidate(candidateId,opts){
+  opts=opts||{};
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return null;
+  if(c.convertedPersonId) return hrPerson(c.convertedPersonId);
+  var opening=c.openingId?hrById(hr4Openings(),c.openingId):null;
+  var offer=hr4Offers().filter(function(o){return o.candidateId===candidateId&&o.status==='accepted';})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');})[0];
+  var person=hrTouch({id:hrId('hrp'),name:c.name,type:opts.type||(opening?opening.type:'employee')||'employee',
+    status:'active',departmentId:opening?opening.departmentId:'',jobTitleId:opening?opening.jobTitleId:'',
+    managerId:'',employeeNo:'',nationality:'',hireDate:opts.startDate||(offer?offer.startDate:'')||hrToday(),
+    workLocation:opening?opening.location:'',phone:c.phone||'',email:c.email||'',workEmail:'',
+    idNumber:c.idNumber||'',idType:'',trainerId:'',userId:'',notes:hrT('حُوّل من مرشح توظيف','Converted from recruitment candidate')},true);
+  hrPeople().push(person);
+  var contract=hrTouch({id:hrId('hrc'),personId:person.id,type:person.type==='external'?'collaboration':'fixed',
+    status:'draft',startDate:person.hireDate,endDate:opts.contractEnd||'',probationEnd:'',
+    notes:hrT('مسودة عقد من عرض التوظيف','Draft contract from recruitment offer')},true);
+  hrContracts().push(contract);
+  hr4CreateOnboarding(person.id,opts.templateId||'');
+  c.convertedPersonId=person.id;
+  hr4SetStage(candidateId,'hired',hrT('تم التعيين والتحويل لملف موظف','Hired and converted to employee'));
+  if(opening){
+    var hiredCount=hr4Candidates().filter(function(x){
+      return x.openingId===opening.id&&x.stage==='hired';}).length;
+    if(hiredCount>=(+opening.headcount||1)&&opening.status==='open'){
+      opening.status='filled'; opening.filledAt=hrToday(); hrTouch(opening,false);
+    }
+  }
+  hrPersist('convert','candidate',candidateId,person.id,
+    hrT('تعيين المرشح وتحويله لموظف: ','Candidate hired and converted: ')+c.name);
+  return person;
+}
+function hr4ConvertForm(candidateId){
+  if(!hrCan('hr-recruitment','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Candidates(),candidateId); if(!c) return;
+  if(c.convertedPersonId){ alert(hrT('تم تحويل هذا المرشح مسبقًا','Already converted')); return; }
+  var templates=hr4Onboarding().filter(function(x){return x.kind==='template'&&x.status!=='archived';});
+  var body=hrField('hr4-v-type',hrT('نوع التعيين','Hire type'),hrSelect('hr4-v-type',hrEnumOptions(HR_TYPES,'employee')))
+    +hrField('hr4-v-start',hrT('تاريخ البدء','Start date'),hrInput('hr4-v-start',hrToday(),'date'))
+    +hrField('hr4-v-end',hrT('نهاية العقد (مسودة)','Contract end (draft)'),hrInput('hr4-v-end','','date'))
+    +hrField('hr4-v-template',hrT('قالب التهيئة','Onboarding template'),hrSelect('hr4-v-template',
+      hrOptions(templates,'',function(t){return t.title;})));
+  hrOpenForm(hrT('تعيين وتحويل: ','Hire & convert: ')+c.name,body,"hr4SaveConvert('"+candidateId+"')",
+    hrT('تعيين','Hire'));
+}
+function hr4SaveConvert(candidateId){
+  var p=hr4ConvertCandidate(candidateId,{type:hrVal('hr4-v-type'),
+    startDate:hrVal('hr4-v-start'),contractEnd:hrVal('hr4-v-end'),templateId:hrVal('hr4-v-template')});
+  hrCloseForm();
+  if(p){ _hrState.tab='people'; _hrState.personId=p.id; activeChild='hr-people'; currentChildKey='hr-people'; }
+  renderHR();
+}
+
+// ── Onboarding ──
+function hr4EnsureTemplate(){
+  var list=hr4Onboarding();
+  var t=list.find(function(x){return x.kind==='template'&&x.status!=='archived';});
+  if(!t){
+    t=hrTouch({id:hrId('hrob'),kind:'template',title:hrT('قالب التهيئة الافتراضي','Default onboarding template'),
+      departmentId:'',jobTitleId:'',status:'active',
+      tasks:HR4_DEFAULT_TASKS.map(function(x){return {title:x};})},true);
+    list.push(t);
+  }
+  return t;
+}
+function hr4CreateOnboarding(personId,templateId){
+  var existing=hr4Onboarding().find(function(x){
+    return x.kind==='instance'&&x.personId===personId&&x.status==='active';});
+  if(existing) return existing;
+  var person=hrPerson(personId);
+  var tpl=templateId?hrById(hr4Onboarding(),templateId):null;
+  if(!tpl||tpl.kind!=='template'){
+    tpl=hr4Onboarding().find(function(x){return x.kind==='template'&&x.status!=='archived'
+      &&person&&x.jobTitleId&&x.jobTitleId===person.jobTitleId;})
+      ||hr4Onboarding().find(function(x){return x.kind==='template'&&x.status!=='archived'
+      &&person&&x.departmentId&&x.departmentId===person.departmentId;})
+      ||hr4EnsureTemplate();
+  }
+  var start=(person&&person.hireDate)||hrToday();
+  var inst=hrTouch({id:hrId('hrob'),kind:'instance',personId:personId,templateId:tpl.id,
+    title:tpl.title,status:'active',
+    tasks:(tpl.tasks||[]).map(function(t,i){
+      return {id:hrId('hrtk'),title:t.title,assigneeId:'',dueDate:hr2DateAdd(start,i*7),
+        status:'pending',notes:'',doneAt:'',doneBy:''};})},true);
+  hr4Onboarding().push(inst);
+  return inst;
+}
+function hr4OnboardingProgress(inst){
+  var tasks=(inst&&inst.tasks)||[];
+  var done=tasks.filter(function(t){return t.status==='done'||t.status==='skipped';}).length;
+  var overdue=tasks.filter(function(t){
+    return t.status!=='done'&&t.status!=='skipped'&&t.dueDate&&t.dueDate<hrToday();}).length;
+  return {total:tasks.length,done:done,overdue:overdue,
+    pct:tasks.length?Math.round(done/tasks.length*100):0};
+}
+function hr4TemplateForm(id){
+  if(!hrCan('hr-onboarding',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var t=id?hrById(hr4Onboarding(),id):null;
+  t=t||{title:'',departmentId:'',jobTitleId:'',tasks:HR4_DEFAULT_TASKS.map(function(x){return {title:x};})};
+  var body=hrField('hr4-t-title',hrT('اسم القالب','Template name'),hrInput('hr4-t-title',t.title))
+    +hrField('hr4-t-dept',hrT('القسم (اختياري)','Department (optional)'),hrSelect('hr4-t-dept',
+      hrOptions(hrDepts(),t.departmentId,function(d){return d.name;})))
+    +hrField('hr4-t-job',hrT('الوظيفة (اختياري)','Job (optional)'),hrSelect('hr4-t-job',
+      hrOptions(hrJobs(),t.jobTitleId,function(j){return j.title;})))
+    +hrField('hr4-t-tasks',hrT('المهام (سطر لكل مهمة)','Tasks (one per line)'),
+      '<textarea class="fc" id="hr4-t-tasks" rows="8">'
+      +hrEsc((t.tasks||[]).map(function(x){return x.title;}).join('\n'))+'</textarea>',true);
+  hrOpenForm(id?hrT('تعديل قالب تهيئة','Edit template'):hrT('قالب تهيئة جديد','New template'),
+    body,"hr4SaveTemplate('"+(id||'')+"')");
+}
+function hr4SaveTemplate(id){
+  var title=hrVal('hr4-t-title'); if(!title){ alert(hrT('أدخل اسم القالب','Enter template name')); return; }
+  var tasks=hrVal('hr4-t-tasks').split('\n').map(function(x){return x.trim();}).filter(Boolean)
+    .map(function(x){return {title:x};});
+  var t=id?hrById(hr4Onboarding(),id):null; var isNew=!t;
+  if(isNew){ t={id:hrId('hrob'),kind:'template',status:'active'}; hr4Onboarding().push(t); }
+  t.title=title; t.departmentId=hrVal('hr4-t-dept'); t.jobTitleId=hrVal('hr4-t-job'); t.tasks=tasks;
+  hrTouch(t,isNew);
+  hrPersist(isNew?'create':'update','onboardingTemplate',t.id,'',
+    hrT('قالب تهيئة: ','Onboarding template: ')+title);
+  hrCloseForm(); renderHR();
+}
+function hr4StartOnboardingForm(){
+  if(!hrCan('hr-onboarding','add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  hr4EnsureTemplate();
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var templates=hr4Onboarding().filter(function(x){return x.kind==='template'&&x.status!=='archived';});
+  var body=hrField('hr4-b-person',hrT('الموظف','Employee'),hrSelect('hr4-b-person',
+      hrOptions(people,'',function(p){return p.name;})))
+    +hrField('hr4-b-template',hrT('القالب','Template'),hrSelect('hr4-b-template',
+      hrOptions(templates,'',function(t){return t.title;})));
+  hrOpenForm(hrT('بدء تهيئة','Start onboarding'),body,'hr4SaveStartOnboarding()');
+}
+function hr4SaveStartOnboarding(){
+  var personId=hrVal('hr4-b-person');
+  if(!personId){ alert(hrT('اختر الموظف','Select employee')); return; }
+  var inst=hr4CreateOnboarding(personId,hrVal('hr4-b-template'));
+  hrPersist('create','onboarding',inst.id,personId,
+    hrT('بدء تهيئة: ','Onboarding started: ')+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hr4TaskStatus(instId,taskId,status){
+  var inst=hrById(hr4Onboarding(),instId); if(!inst) return;
+  var me=hr2MyPerson();
+  var task=(inst.tasks||[]).find(function(t){return t.id===taskId;}); if(!task) return;
+  var mine=me&&(inst.personId===me.id||task.assigneeId===me.id);
+  if(!mine&&!hrCan('hr-onboarding','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  task.status=status;
+  task.doneAt=status==='done'?hrNow():'';
+  task.doneBy=status==='done'?((typeof CU!=='undefined'&&CU)?CU.name:''):'';
+  if(hr4OnboardingProgress(inst).pct===100) inst.status='completed';
+  else if(inst.status==='completed') inst.status='active';
+  hrTouch(inst,false);
+  hrPersist('update','onboarding',instId,inst.personId,
+    hrT('مهمة تهيئة «','Onboarding task "')+task.title+'»: '+hrLabel(HR4_TASK_STATUS,status));
+  renderHR();
+}
+function hr4TaskAssignForm(instId,taskId){
+  if(!hrCan('hr-onboarding','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var inst=hrById(hr4Onboarding(),instId); if(!inst) return;
+  var task=(inst.tasks||[]).find(function(t){return t.id===taskId;}); if(!task) return;
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr4-k-who',hrT('المسؤول','Assignee'),hrSelect('hr4-k-who',
+      hrOptions(people,task.assigneeId,function(p){return p.name;})))
+    +hrField('hr4-k-due',hrT('الاستحقاق','Due date'),hrInput('hr4-k-due',task.dueDate,'date'))
+    +hrField('hr4-k-notes',hrT('ملاحظات','Notes'),hrInput('hr4-k-notes',task.notes),true);
+  hrOpenForm(task.title,body,"hr4SaveTaskAssign('"+instId+"','"+taskId+"')");
+}
+function hr4SaveTaskAssign(instId,taskId){
+  var inst=hrById(hr4Onboarding(),instId); if(!inst) return;
+  var task=(inst.tasks||[]).find(function(t){return t.id===taskId;}); if(!task) return;
+  task.assigneeId=hrVal('hr4-k-who'); task.dueDate=hrVal('hr4-k-due'); task.notes=hrVal('hr4-k-notes');
+  hrTouch(inst,false);
+  hrPersist('update','onboarding',instId,inst.personId,
+    hrT('إسناد مهمة تهيئة: ','Onboarding task assigned: ')+task.title);
+  hrCloseForm(); renderHR();
+}
+</script>
+<script>
+// ── Assets / custody ──
+function hr4AssetForm(id){
+  if(!hrCan('hr-assets',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var a=id?hrById(hr4Assets(),id):null; if(id&&!a) return;
+  a=a||{name:'',type:'',serial:'',value:'',condition:'good',status:'available',notes:''};
+  var body=hrField('hr4-a-name',hrT('اسم الأصل','Asset name'),hrInput('hr4-a-name',a.name))
+    +hrField('hr4-a-type',hrT('النوع','Type'),hrInput('hr4-a-type',a.type))
+    +hrField('hr4-a-serial',hrT('الرقم التسلسلي','Serial number'),hrInput('hr4-a-serial',a.serial))
+    +hrField('hr4-a-value',hrT('القيمة','Value'),hrInput('hr4-a-value',a.value,'number','min="0"'))
+    +hrField('hr4-a-cond',hrT('الحالة الفنية','Condition'),hrSelect('hr4-a-cond',
+      '<option value="new"'+(a.condition==='new'?' selected':'')+'>'+hrT('جديد','New')+'</option>'
+      +'<option value="good"'+(a.condition==='good'?' selected':'')+'>'+hrT('جيد','Good')+'</option>'
+      +'<option value="fair"'+(a.condition==='fair'?' selected':'')+'>'+hrT('مقبول','Fair')+'</option>'
+      +'<option value="poor"'+(a.condition==='poor'?' selected':'')+'>'+hrT('ضعيف','Poor')+'</option>'))
+    +hrField('hr4-a-notes',hrT('ملاحظات','Notes'),hrInput('hr4-a-notes',a.notes),true);
+  hrOpenForm(id?hrT('تعديل أصل','Edit asset'):hrT('أصل جديد','New asset'),
+    body,"hr4SaveAsset('"+(id||'')+"')");
+}
+function hr4SaveAsset(id){
+  var name=hrVal('hr4-a-name'); if(!name){ alert(hrT('أدخل اسم الأصل','Enter asset name')); return; }
+  var serial=hrVal('hr4-a-serial');
+  if(serial&&hr4Assets().some(function(x){return x.id!==id&&x.serial===serial&&x.status!=='archived';})){
+    alert(hrT('يوجد أصل بنفس الرقم التسلسلي','Duplicate serial number')); return; }
+  var a=id?hrById(hr4Assets(),id):null; var isNew=!a;
+  if(isNew){ a={id:hrId('hras'),status:'available',assignedTo:'',assignedAt:'',
+    expectedReturn:'',pendingTransfer:null}; hr4Assets().push(a); }
+  a.name=name; a.type=hrVal('hr4-a-type'); a.serial=serial;
+  a.value=hrVal('hr4-a-value')===''?null:+hrVal('hr4-a-value');
+  a.condition=hrVal('hr4-a-cond'); a.notes=hrVal('hr4-a-notes');
+  hrTouch(a,isNew);
+  if(isNew) hr4AssetLog(a.id,'create','','',a.name);
+  hrPersist(isNew?'create':'update','asset',a.id,a.assignedTo||'',
+    (isNew?hrT('أصل جديد: ','Asset added: '):hrT('تعديل أصل: ','Asset updated: '))+a.name);
+  hrCloseForm(); renderHR();
+}
+function hr4AssignAsset(assetId,personId,expectedReturn){
+  var a=hrById(hr4Assets(),assetId); if(!a||!personId) return false;
+  if(a.status==='assigned') return false;
+  var from=a.assignedTo||'';
+  a.assignedTo=personId; a.assignedAt=hrToday();
+  a.expectedReturn=expectedReturn||''; a.status='assigned'; a.pendingTransfer=null;
+  hrTouch(a,false);
+  hr4AssetLog(assetId,'assign',from,personId,'');
+  return true;
+}
+function hr4ReturnAsset(assetId,condition,note){
+  var a=hrById(hr4Assets(),assetId); if(!a||a.status!=='assigned') return false;
+  var from=a.assignedTo;
+  a.assignedTo=''; a.assignedAt=''; a.expectedReturn='';
+  a.status=condition==='damaged'?'damaged':'available';
+  if(condition) a.condition=condition;
+  a.pendingTransfer=null; hrTouch(a,false);
+  hr4AssetLog(assetId,'return',from,'',note||'');
+  return true;
+}
+function hr4RequestTransfer(assetId,toPersonId){
+  var a=hrById(hr4Assets(),assetId); if(!a||a.status!=='assigned'||!toPersonId) return false;
+  if(a.assignedTo===toPersonId) return false;
+  a.pendingTransfer={toPersonId:toPersonId,requestedBy:(typeof CU!=='undefined'&&CU)?CU.id:'',
+    requestedByName:(typeof CU!=='undefined'&&CU)?CU.name:'',at:hrNow()};
+  hrTouch(a,false);
+  hr4AssetLog(assetId,'transfer_request',a.assignedTo,toPersonId,'');
+  return true;
+}
+function hr4DecideTransfer(assetId,approve){
+  var a=hrById(hr4Assets(),assetId); if(!a||!a.pendingTransfer) return false;
+  if(!hrCan('hr-assets','approve')) return false;
+  var from=a.assignedTo, to=a.pendingTransfer.toPersonId;
+  if(approve){ a.assignedTo=to; a.assignedAt=hrToday(); }
+  a.pendingTransfer=null; hrTouch(a,false);
+  hr4AssetLog(assetId,approve?'transfer_approved':'transfer_rejected',from,to,'');
+  return true;
+}
+function hr4AssetAssignForm(id){
+  if(!hrCan('hr-assets','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var a=hrById(hr4Assets(),id); if(!a) return;
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr4-g-person',hrT('تسليم إلى','Assign to'),hrSelect('hr4-g-person',
+      hrOptions(people,'',function(p){return p.name;})))
+    +hrField('hr4-g-return',hrT('الإرجاع المتوقع','Expected return'),hrInput('hr4-g-return','','date'));
+  hrOpenForm(hrT('تسليم عهدة: ','Assign asset: ')+a.name,body,"hr4SaveAssign('"+id+"')");
+}
+function hr4SaveAssign(id){
+  var personId=hrVal('hr4-g-person');
+  if(!hr4AssignAsset(id,personId,hrVal('hr4-g-return'))){
+    alert(hrT('تعذر التسليم (الأصل مسلم بالفعل؟)','Could not assign (already assigned?)')); return; }
+  var a=hrById(hr4Assets(),id);
+  hrPersist('assign','asset',id,personId,hrT('تسليم عهدة ','Asset assigned ')+a.name+' → '+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hr4AssetReturn(id){
+  if(!hrCan('hr-assets','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var a=hrById(hr4Assets(),id); if(!a) return;
+  if(!confirm(hrT('تأكيد إرجاع «','Confirm return of "')+a.name+'»؟')) return;
+  var from=a.assignedTo;
+  if(hr4ReturnAsset(id,'good',''))
+    hrPersist('return','asset',id,from,hrT('إرجاع عهدة ','Asset returned ')+a.name);
+  renderHR();
+}
+function hr4AssetTransferForm(id){
+  var a=hrById(hr4Assets(),id); if(!a) return;
+  var me=hr2MyPerson();
+  if(!hrCan('hr-assets','edit')&&!(me&&a.assignedTo===me.id)){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hrPeople().filter(function(p){return p.status==='active'&&p.id!==a.assignedTo;});
+  var body=hrField('hr4-g-to',hrT('نقل إلى','Transfer to'),hrSelect('hr4-g-to',
+    hrOptions(people,'',function(p){return p.name;})));
+  hrOpenForm(hrT('طلب نقل عهدة: ','Request transfer: ')+a.name,body,"hr4SaveTransfer('"+id+"')",
+    hrT('طلب النقل','Request'));
+}
+function hr4SaveTransfer(id){
+  var to=hrVal('hr4-g-to');
+  if(!hr4RequestTransfer(id,to)){ alert(hrT('تعذر طلب النقل','Could not request transfer')); return; }
+  var a=hrById(hr4Assets(),id);
+  hrPersist('transfer_request','asset',id,a.assignedTo,
+    hrT('طلب نقل عهدة ','Transfer requested ')+a.name+' → '+hrPersonName(to));
+  hrCloseForm(); renderHR();
+}
+function hr4AssetDecide(id,approve){
+  var a=hrById(hr4Assets(),id); if(!a) return;
+  if(!hr4DecideTransfer(id,approve)){
+    alert(hrT('النقل يحتاج صلاحية اعتماد','Transfer needs approve permission')); return; }
+  hrPersist(approve?'transfer_approved':'transfer_rejected','asset',id,a.assignedTo,
+    hrT('قرار نقل عهدة ','Transfer decision ')+a.name+': '+(approve?hrT('معتمد','approved'):hrT('مرفوض','rejected')));
+  renderHR();
+}
+function hr4AssetReport(id,kind){
+  if(!hrCan('hr-assets','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var a=hrById(hr4Assets(),id); if(!a) return;
+  var note=prompt(kind==='lost'?hrT('تفاصيل الفقد','Loss details'):hrT('تفاصيل التلف','Damage details'),'');
+  if(note===null) return;
+  var from=a.assignedTo;
+  a.status=kind; a.assignedTo=''; a.assignedAt=''; a.expectedReturn=''; a.pendingTransfer=null;
+  hrTouch(a,false);
+  hr4AssetLog(id,kind,from,'',note);
+  hrPersist(kind,'asset',id,from,hrT('بلاغ ','Report ')+hrLabel(HR4_ASSET_STATUS,kind)+': '+a.name);
+  renderHR();
+}
+function hr4AssetStatus(id,status){
+  if(!hrCan('hr-assets','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var a=hrById(hr4Assets(),id); if(!a||a.status==='assigned') return;
+  a.status=status; hrTouch(a,false);
+  hr4AssetLog(id,status,'','','');
+  hrPersist('update','asset',id,'',hrT('حالة الأصل ','Asset ')+a.name+': '+hrLabel(HR4_ASSET_STATUS,status));
+  renderHR();
+}
+
+// ── Offboarding ──
+function hr4OffboardingForm(personId){
+  if(!hrCan('hr-offboarding','add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr4-x-person',hrT('الموظف','Employee'),hrSelect('hr4-x-person',
+      hrOptions(people,personId||'',function(p){return p.name;})))
+    +hrField('hr4-x-type',hrT('النوع','Type'),hrSelect('hr4-x-type',hrEnumOptions(HR4_OFF_TYPES,'resignation')))
+    +hrField('hr4-x-last',hrT('آخر يوم عمل','Last working day'),hrInput('hr4-x-last',hrToday(),'date'))
+    +hrField('hr4-x-notice',hrT('فترة الإشعار (يوم)','Notice period (days)'),hrInput('hr4-x-notice','30','number','min="0"'))
+    +hrField('hr4-x-reason',hrT('السبب','Reason'),hrInput('hr4-x-reason',''),true);
+  hrOpenForm(hrT('حالة إنهاء خدمة جديدة','New offboarding case'),body,'hr4SaveOffboarding()');
+}
+function hr4SaveOffboarding(){
+  var personId=hrVal('hr4-x-person');
+  if(!personId){ alert(hrT('اختر الموظف','Select employee')); return; }
+  if(hr4Offboarding().some(function(x){return x.personId===personId
+      &&['draft','pending_approval','approved'].includes(x.status);})){
+    alert(hrT('توجد حالة إنهاء خدمة مفتوحة لهذا الموظف','An open offboarding case already exists')); return; }
+  var c=hrTouch({id:hrId('hrxb'),personId:personId,type:hrVal('hr4-x-type'),
+    lastWorkingDay:hrVal('hr4-x-last')||hrToday(),noticeDays:+hrVal('hr4-x-notice')||0,
+    reason:hrVal('hr4-x-reason'),status:'draft',settlement:null,exception:null,
+    clearance:HR4_CLEARANCE.map(function(x){
+      return {key:x[0],done:false,doneBy:'',doneAt:'',note:''};})},true);
+  hr4Offboarding().push(c);
+  hrPersist('create','offboarding',c.id,personId,
+    hrT('فتح إنهاء خدمة: ','Offboarding opened: ')+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hr4ClearanceToggle(caseId,key){
+  if(!hrCan('hr-offboarding','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Offboarding(),caseId); if(!c||c.status==='completed') return;
+  var item=(c.clearance||[]).find(function(x){return x.key===key;}); if(!item) return;
+  item.done=!item.done;
+  item.doneBy=item.done?((typeof CU!=='undefined'&&CU)?CU.name:''):'';
+  item.doneAt=item.done?hrNow():'';
+  hrTouch(c,false);
+  hrPersist('update','offboarding',caseId,c.personId,
+    hrT('إخلاء طرف ','Clearance ')+hrPersonName(c.personId)+' — '+key+': '+(item.done?'✓':'✗'));
+  renderHR();
+}
+function hr4OffboardingTransition(caseId,status){
+  var c=hrById(hr4Offboarding(),caseId); if(!c) return;
+  if(status==='approved'&&!hrCan('hr-offboarding','approve')){
+    alert(hrT('اعتماد إنهاء الخدمة يحتاج صلاحية اعتماد','Approval needs approve permission')); return; }
+  if(status==='pending_approval'&&!hrCan('hr-offboarding','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(status==='approved'){
+    var person=hrPerson(c.personId);
+    c.settlement=person?hr4Settlement(person,c):null;
+    c.approvedBy=(typeof CU!=='undefined'&&CU)?CU.name:''; c.approvedAt=hrNow();
+  }
+  c.status=status; hrTouch(c,false);
+  hrPersist('update','offboarding',caseId,c.personId,
+    hrT('حالة إنهاء الخدمة ','Offboarding ')+hrPersonName(c.personId)+': '+hrLabel(HR4_OFF_STATUS,status));
+  renderHR();
+}
+function hr4ApproveException(caseId,reason){
+  var c=hrById(hr4Offboarding(),caseId); if(!c) return false;
+  if(!hrCan('hr-offboarding','approve')||!reason) return false;
+  c.exception={reason:reason,approvedBy:(typeof CU!=='undefined'&&CU)?CU.name:'',at:hrNow()};
+  hrTouch(c,false);
+  return true;
+}
+function hr4ExceptionForm(caseId){
+  var body=hrField('hr4-x-exc',hrT('سبب الاستثناء (عهد غير مرجعة)','Exception reason (unreturned assets)'),
+    hrInput('hr4-x-exc',''),true);
+  hrOpenForm(hrT('استثناء إخلاء طرف','Clearance exception'),body,
+    "hr4SaveException('"+caseId+"')",hrT('اعتماد الاستثناء','Approve exception'));
+}
+function hr4SaveException(caseId){
+  var reason=hrVal('hr4-x-exc');
+  if(!hr4ApproveException(caseId,reason)){
+    alert(hrT('الاستثناء يحتاج صلاحية اعتماد وسببًا','Exception needs approve permission and a reason')); return; }
+  var c=hrById(hr4Offboarding(),caseId);
+  hrPersist('exception','offboarding',caseId,c.personId,
+    hrT('استثناء عهد غير مرجعة: ','Unreturned-assets exception: ')+reason);
+  hrCloseForm(); renderHR();
+}
+// Disable linked login: strip pages + flag; ops also revokes /roles entry
+// (same pattern as deleteUser). History/records are preserved.
+function hr4DisableUserAccount(person){
+  if(!person||!person.userId||typeof getDynUsers!=='function') return 'none';
+  var dyn=getDynUsers();
+  var u=dyn.find(function(x){return x.id===person.userId;});
+  if(!u) return 'not_found';
+  u.pages=[]; u.disabled=true; u.disabledAt=hrNow();
+  u.updatedAt=new Date().toISOString();
+  if(typeof saveDynUsers==='function') saveDynUsers(dyn);
+  if(u.authUid&&typeof CU!=='undefined'&&CU&&CU.dept==='ops'
+     &&typeof firebaseFetch==='function'){
+    try{ firebaseFetch('/roles/'+u.authUid+'.json',{method:'DELETE'}); }catch(e){}
+    return 'disabled_role_revoked';
+  }
+  return 'disabled_pages_stripped';
+}
+function hr4CompleteOffboarding(caseId){
+  var c=hrById(hr4Offboarding(),caseId); if(!c) return {ok:false,error:'not_found'};
+  if(c.status==='completed') return {ok:false,error:'already_completed'};
+  if(c.status!=='approved') return {ok:false,error:'not_approved'};
+  var unreturned=hr4UnreturnedAssets(c.personId);
+  if(unreturned.length&&!c.exception)
+    return {ok:false,error:'unreturned_assets',assets:unreturned};
+  var person=hrPerson(c.personId); if(!person) return {ok:false,error:'person_not_found'};
+  c.settlement=hr4Settlement(person,c);
+  c.status='completed'; c.completedAt=hrNow();
+  c.accountAction=hr4DisableUserAccount(person);
+  person.status='terminated'; person.type='former';
+  person.terminationDate=c.lastWorkingDay; hrTouch(person,false);
+  hrTouch(c,false);
+  return {ok:true,settlement:c.settlement,accountAction:c.accountAction};
+}
+function hr4CompleteForm(caseId){
+  if(!hrCan('hr-offboarding','approve')&&!hrCan('hr-offboarding','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=hrById(hr4Offboarding(),caseId); if(!c) return;
+  var unreturned=hr4UnreturnedAssets(c.personId);
+  if(unreturned.length&&!c.exception){
+    alert(hrT('لا يمكن الإتمام: توجد عهد غير مرجعة (','Cannot complete: unreturned assets (')
+      +unreturned.map(function(a){return a.name;}).join('، ')
+      +hrT('). أرجعها أو اعتمد استثناءً بسبب.',' ). Return them or approve an exception with a reason.'));
+    return;
+  }
+  var pending=(c.clearance||[]).filter(function(x){return !x.done;});
+  var msg=hrT('إتمام إنهاء خدمة ','Complete offboarding for ')+hrPersonName(c.personId)+'؟'
+    +(pending.length?'\n'+hrT('بنود إخلاء غير منجزة: ','Pending clearance items: ')+pending.length:'')
+    +'\n'+hrT('سيصبح موظفًا سابقًا ويُعطّل حساب دخوله.','They become a former employee and their login is disabled.');
+  if(!confirm(msg)) return;
+  var r=hr4CompleteOffboarding(caseId);
+  if(!r.ok){ alert(hrT('تعذر الإتمام: ','Could not complete: ')+r.error); return; }
+  hrPersist('complete','offboarding',caseId,c.personId,
+    hrT('إتمام إنهاء خدمة ','Offboarding completed ')+hrPersonName(c.personId)
+    +' — '+hrT('صافي التسوية ','net settlement ')+hr3Money(r.settlement.net));
+  renderHR();
+}
+function hr4EosSettingsForm(){
+  if(!hrCan('hr-offboarding','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var s=hr4EosSettings();
+  var body=hrField('hr4-e-first',hrT('سنوات الشريحة الأولى','First-tier years'),hrInput('hr4-e-first',s.firstYears,'number','min="0" step="0.5"'))
+    +hrField('hr4-e-ff',hrT('معامل الشريحة الأولى (من الراتب الشهري/سنة)','First-tier fraction (monthly wage/year)'),hrInput('hr4-e-ff',s.firstFraction,'number','min="0" step="0.05"'))
+    +hrField('hr4-e-af',hrT('معامل ما بعدها','After-tier fraction'),hrInput('hr4-e-af',s.afterFraction,'number','min="0" step="0.05"'))
+    +hrField('hr4-e-r2',hrT('استقالة < سنتين (عامل)','Resignation <2y factor'),hrInput('hr4-e-r2',s.resignUnder2,'number','min="0" max="1" step="0.01"'))
+    +hrField('hr4-e-r25',hrT('استقالة 2-5 سنوات','Resignation 2-5y factor'),hrInput('hr4-e-r25',s.resign2to5,'number','min="0" max="1" step="0.01"'))
+    +hrField('hr4-e-r510',hrT('استقالة 5-10 سنوات','Resignation 5-10y factor'),hrInput('hr4-e-r510',s.resign5to10,'number','min="0" max="1" step="0.01"'))
+    +hrField('hr4-e-r10',hrT('استقالة 10+ سنوات','Resignation 10y+ factor'),hrInput('hr4-e-r10',s.resign10plus,'number','min="0" max="1" step="0.01"'));
+  hrOpenForm(hrT('إعدادات تقدير نهاية الخدمة (سياسة قابلة للتعديل، ليست استشارة قانونية)',
+    'End-of-service estimate settings (editable policy, not legal advice)'),body,'hr4SaveEosSettings()');
+}
+function hr4SaveEosSettings(){
+  var s=hr4EosSettings();
+  s.firstYears=Math.max(0,+hrVal('hr4-e-first')||0);
+  s.firstFraction=Math.max(0,+hrVal('hr4-e-ff')||0);
+  s.afterFraction=Math.max(0,+hrVal('hr4-e-af')||0);
+  s.resignUnder2=Math.min(1,Math.max(0,+hrVal('hr4-e-r2')||0));
+  s.resign2to5=Math.min(1,Math.max(0,+hrVal('hr4-e-r25')||0));
+  s.resign5to10=Math.min(1,Math.max(0,+hrVal('hr4-e-r510')||0));
+  s.resign10plus=Math.min(1,Math.max(0,+hrVal('hr4-e-r10')||0));
+  hrTouch(s,false);
+  hrPersist('update','eosSettings',s.id,'',hrT('تعديل إعدادات تقدير نهاية الخدمة','EOS estimate settings updated'));
+  hrCloseForm(); renderHR();
+}
+</script>
+<script>
+// ── Renders ──
+function hr4SetFilter(k,v){ _hr4State[k]=v; renderHR(); }
+function hr4Pill(text,color){
+  return '<span class="pill" style="background:'+color+'22;color:'+color+'">'+hrEsc(text)+'</span>';
+}
+function hr4RenderRecruitment(){
+  var canAdd=hrCan('hr-recruitment','add'), canEdit=hrCan('hr-recruitment','edit'),
+      canApprove=hrCan('hr-recruitment','approve'), canExport=hrCan('hr-recruitment','export');
+  var openings=hr4Openings().filter(function(o){return o.status!=='archived';})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var html='<div class="card"><div class="section-title">🧲 '+hrT('الوظائف الشاغرة','Job openings')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr4OpeningForm(\'\')">+ '+hrT('وظيفة جديدة','New opening')+'</button>':'')
+    +(canAdd?'<button class="btn btn-ghost btn-sm" onclick="hr4CandidateForm(\'\',\'\')">+ '+hrT('مرشح جديد','New candidate')+'</button>':'')
+    +(canExport?'<button class="btn btn-ghost btn-sm" onclick="hr4ExportCsv(\'candidates\')">⬇ CSV</button>':'')
+    +'</div>'
+    +(openings.length?openings.map(function(o){
+      var cands=hr4Candidates().filter(function(c){return c.openingId===o.id;});
+      return '<div style="padding:10px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(o.title)+'</b> '+hr4Pill(hrLabel(HR4_OPEN_STATUS,o.status),'#23A0B5')
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(hrDeptName(o.departmentId))+' · '
+        +hrEsc(o.location||'—')+' · '+hrT('العدد ','headcount ')+(+o.headcount||1)
+        +' · '+hrT('مرشحون ','candidates ')+cands.length
+        +((o.salaryMin||o.salaryMax)?' · '+hrT('الراتب ','salary ')+hr4Money(o.salaryMin||0)+'–'+hr4Money(o.salaryMax||0):'')
+        +(o.requestedByName?' · '+hrT('طلب: ','requested by ')+hrEsc(o.requestedByName):'')+'</div>'
+        +(o.description?'<div style="color:#C7D3E4;font-size:12px;margin-top:4px">'+hrEsc(o.description)+'</div>':'')
+        +'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4OpeningForm(\''+o.id+'\')">✏️</button>':'')
+        +(canEdit&&o.status==='draft'?'<button class="btn btn-ghost btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'pending_approval\')">'+hrT('طلب اعتماد','Request approval')+'</button>':'')
+        +(canApprove&&o.status==='pending_approval'?'<button class="btn btn-green btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'open\')">✅ '+hrT('اعتماد وفتح','Approve & open')+'</button>':'')
+        +(canEdit&&o.status==='open'?'<button class="btn btn-ghost btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'on_hold\')">'+hrT('إيقاف مؤقت','Hold')+'</button>':'')
+        +(canEdit&&o.status==='on_hold'?'<button class="btn btn-ghost btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'open\')">'+hrT('استئناف','Resume')+'</button>':'')
+        +(canEdit&&!['filled','closed'].includes(o.status)?'<button class="btn btn-ghost btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'closed\')">'+hrT('إغلاق','Close')+'</button>':'')
+        +(canAdd?'<button class="btn btn-ghost btn-sm" onclick="hr4CandidateForm(\'\',\''+o.id+'\')">+ '+hrT('مرشح','Candidate')+'</button>':'')
+        +'</div></div></div>';
+    }).join(''):hrEmpty(hrT('لا وظائف شاغرة بعد.','No openings yet.')))
+    +'</div>';
+  // Pipeline summary + reports
+  var cands=hr4Candidates();
+  var stageCounts=Object.keys(HR4_STAGES).map(function(st){
+    return {st:st,n:cands.filter(function(c){return c.stage===st;}).length};});
+  var sources={};
+  cands.forEach(function(c){ var s=c.source||hrT('غير محدد','Unspecified'); sources[s]=(sources[s]||0)+1; });
+  var filled=openings.filter(function(o){return o.status==='filled'&&o.openedAt&&o.filledAt;});
+  var avgFill=filled.length?Math.round(filled.reduce(function(a,o){
+    return a+(new Date(o.filledAt)-new Date(o.openedAt))/86400000;},0)/filled.length):null;
+  html+='<div class="kpi-grid">'
+    +stageCounts.filter(function(x){return x.n>0;}).map(function(x){
+      return hrKpi(hrLabel(HR4_STAGES,x.st),x.n,'#23A0B5');}).join('')
+    +hrKpi(hrT('متوسط زمن الشغل (يوم)','Avg time-to-fill (days)'),avgFill===null?'—':avgFill,'#C9A84C')
+    +hrKpi(hrT('نسبة التعيين','Hire conversion'),
+      cands.length?Math.round(cands.filter(function(c){return c.stage==='hired';}).length/cands.length*100)+'%':'—','#1A8A5A')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">📊 '+hrT('المصادر','Sources')+'</div>'
+    +(Object.keys(sources).length?Object.keys(sources).map(function(s){
+      return '<span style="margin-inline-end:14px;color:#C7D3E4;font-size:12px">'+hrEsc(s)+': <b>'+sources[s]+'</b></span>';
+    }).join(''):'<span style="color:#6A85A5">'+hrT('لا مرشحين بعد','No candidates yet')+'</span>')+'</div>';
+  // Candidate list
+  var list=cands.filter(function(c){
+    if(_hr4State.candStage&&c.stage!==_hr4State.candStage) return false;
+    if(_hr4State.candOpening&&c.openingId!==_hr4State.candOpening) return false;
+    return true;
+  }).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  html+='<div class="card"><div class="section-title">👤 '+hrT('المرشحون','Candidates')+' ('+list.length+')</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +hrField('hr4-f-stage',hrT('المرحلة','Stage'),'<select class="fc" onchange="hr4SetFilter(\'candStage\',this.value)">'
+      +'<option value="">'+hrT('كل المراحل','All stages')+'</option>'+hrEnumOptions(HR4_STAGES,_hr4State.candStage)+'</select>')
+    +hrField('hr4-f-opening',hrT('الوظيفة','Opening'),'<select class="fc" onchange="hr4SetFilter(\'candOpening\',this.value)">'
+      +'<option value="">'+hrT('كل الوظائف','All openings')+'</option>'
+      +openings.map(function(o){return '<option value="'+o.id+'"'+(o.id===_hr4State.candOpening?' selected':'')+'>'+hrEsc(o.title)+'</option>';}).join('')
+      +'</select>')+'</div>'
+    +(list.length?list.slice(0,200).map(function(c){
+      var opening=c.openingId?hrById(hr4Openings(),c.openingId):null;
+      var ivs=hr4Interviews().filter(function(i){return i.candidateId===c.id;});
+      var offers=hr4Offers().filter(function(o){return o.candidateId===c.id;});
+      return '<div style="padding:10px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(c.name)+'</b> '+hr4Pill(hrLabel(HR4_STAGES,c.stage),'#1A8A5A')
+        +(c.rating?' ⭐'+(+c.rating):'')
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(opening?opening.title:'—')
+        +' · '+hrEsc(hr4MaskContact(c.email))+' · '+hrEsc(hr4MaskContact(c.phone))
+        +(c.source?' · '+hrEsc(c.source):'')
+        +(c.expectedSalary?' · '+hrT('متوقع ','expected ')+hr4Money(c.expectedSalary):'')
+        +(c.cvRef?' · CV: '+hrEsc(c.cvRef):'')+'</div>'
+        +(c.rejectReason?'<div style="color:#E67E22;font-size:11px">'+hrT('سبب الرفض: ','Rejection: ')+hrEsc(c.rejectReason)+'</div>':'')
+        +ivs.map(function(i){
+          return '<div style="color:#C7D3E4;font-size:11px">🎙️ '+hrEsc(i.date)+' '+hrEsc(i.time||'')
+            +' · '+hrEsc(hrPersonName(i.interviewerId))+' · ⭐'+(i.overall||'—')
+            +' · '+hrEsc(i.recommendation||'')+(i.notes?' — '+hrEsc(i.notes):'')+'</div>';}).join('')
+        +offers.map(function(o){
+          return '<div style="color:#C7D3E4;font-size:11px">📩 '+hrLabel(HR4_OFFER_STATUS,o.status)
+            +' · '+hr4Money((+o.basic||0)+(+o.allowances||0))
+            +(o.startDate?' · '+hrT('بدء ','start ')+hrEsc(o.startDate):'')
+            +(canEdit&&o.status==='sent'
+              ?' <button class="btn btn-green btn-sm" onclick="hr4OfferStatus(\''+o.id+'\',\'accepted\')">'+hrT('قبل','Accepted')+'</button>'
+              +' <button class="btn btn-ghost btn-sm" onclick="hr4OfferStatus(\''+o.id+'\',\'declined\')">'+hrT('رفض','Declined')+'</button>':'')
+            +'</div>';}).join('')
+        +'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4CandidateForm(\''+c.id+'\',\'\')">✏️</button>':'')
+        +(canEdit&&c.stage!=='hired'?'<button class="btn btn-ghost btn-sm" onclick="hr4MoveCandidate(\''+c.id+'\')">'+hrT('نقل مرحلة','Move')+'</button>':'')
+        +(canEdit&&c.stage!=='hired'?'<button class="btn btn-ghost btn-sm" onclick="hr4InterviewForm(\''+c.id+'\')">🎙️ '+hrT('مقابلة','Interview')+'</button>':'')
+        +(canEdit&&c.stage!=='hired'?'<button class="btn btn-ghost btn-sm" onclick="hr4OfferForm(\''+c.id+'\')">📩 '+hrT('عرض','Offer')+'</button>':'')
+        +(canEdit&&!c.convertedPersonId?'<button class="btn btn-teal btn-sm" onclick="hr4ConvertForm(\''+c.id+'\')">✅ '+hrT('تعيين','Hire')+'</button>':'')
+        +(c.convertedPersonId?'<button class="btn btn-ghost btn-sm" onclick="_hrState.tab=\'people\';_hrState.personId=\''+c.convertedPersonId+'\';activeChild=\'hr-people\';currentChildKey=\'hr-people\';renderHR()">👤 '+hrT('ملف الموظف','Employee file')+'</button>':'')
+        +'</div></div></div>';
+    }).join(''):hrEmpty(hrT('لا مرشحين مطابقين.','No matching candidates.')))
+    +'</div>';
+  return html;
+}
+function hr4OnboardingCard(inst,canEdit){
+  var prog=hr4OnboardingProgress(inst);
+  return '<div style="padding:10px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    +'<div><b style="color:#F5F7FA">'+hrEsc(hrPersonName(inst.personId))+'</b> '
+    +hr4Pill(prog.pct+'%',prog.pct===100?'#1A8A5A':'#C9A84C')
+    +(prog.overdue?' '+hr4Pill(hrT('متأخرة ','Overdue ')+prog.overdue,'#E74C3C'):'')
+    +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(inst.title||'')+' · '+prog.done+'/'+prog.total+'</div></div></div>'
+    +(inst.tasks||[]).map(function(t){
+      var overdue=t.status!=='done'&&t.status!=='skipped'&&t.dueDate&&t.dueDate<hrToday();
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0 6px 12px">'
+        +'<div style="font-size:12px;color:'+(overdue?'#E74C3C':'#C7D3E4')+'">'
+        +(t.status==='done'?'✅':t.status==='skipped'?'⏭️':'⬜')+' '+hrEsc(t.title)
+        +' <span style="color:#6A85A5;font-size:11px">'+hrEsc(t.dueDate||'')
+        +(t.assigneeId?' · '+hrEsc(hrPersonName(t.assigneeId)):'')
+        +(t.notes?' · '+hrEsc(t.notes):'')+'</span></div>'
+        +'<div style="display:flex;gap:6px">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4TaskAssignForm(\''+inst.id+'\',\''+t.id+'\')">👤</button>':'')
+        +(t.status!=='done'?'<button class="btn btn-green btn-sm" onclick="hr4TaskStatus(\''+inst.id+'\',\''+t.id+'\',\'done\')">✓</button>'
+          :'<button class="btn btn-ghost btn-sm" onclick="hr4TaskStatus(\''+inst.id+'\',\''+t.id+'\',\'pending\')">↩</button>')
+        +'</div></div>';
+    }).join('')+'</div>';
+}
+function hr4RenderOnboarding(){
+  hr4EnsureTemplate();
+  var canAdd=hrCan('hr-onboarding','add'), canEdit=hrCan('hr-onboarding','edit');
+  var templates=hr4Onboarding().filter(function(x){return x.kind==='template'&&x.status!=='archived';});
+  var instances=hr4Onboarding().filter(function(x){return x.kind==='instance'&&x.status!=='archived';})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var html='<div class="card"><div class="section-title">🌱 '+hrT('تهيئة الموظفين الجدد','New-hire onboarding')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr4StartOnboardingForm()">+ '+hrT('بدء تهيئة','Start onboarding')+'</button>':'')
+    +(canAdd?'<button class="btn btn-ghost btn-sm" onclick="hr4TemplateForm(\'\')">+ '+hrT('قالب جديد','New template')+'</button>':'')
+    +'</div>'
+    +(instances.length?instances.slice(0,100).map(function(i){return hr4OnboardingCard(i,canEdit);}).join('')
+      :hrEmpty(hrT('لا عمليات تهيئة بعد.','No onboarding yet.')))
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🧩 '+hrT('القوالب','Templates')+'</div>'
+    +templates.map(function(t){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(t.title)+'</b>'
+        +'<div style="color:#6A85A5;font-size:11px">'+(t.tasks||[]).length+' '+hrT('مهمة','tasks')
+        +(t.departmentId?' · '+hrEsc(hrDeptName(t.departmentId)):'')
+        +(t.jobTitleId?' · '+hrEsc(hrJobName(t.jobTitleId)):'')+'</div></div>'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4TemplateForm(\''+t.id+'\')">✏️</button>':'')
+        +'</div>';
+    }).join('')+'</div>';
+  return html;
+}
+function hr4SettlementHtml(person,c){
+  var s=c.settlement||hr4Settlement(person,c);
+  var row=function(label,val){return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0">'
+    +'<span style="color:#6A85A5">'+label+'</span><b style="color:#F5F7FA">'+val+'</b></div>';};
+  return '<div style="background:rgba(35,160,181,.06);border:1px solid rgba(35,160,181,.25);border-radius:10px;padding:10px;margin-top:8px">'
+    +'<div style="color:#F5F7FA;font-weight:800;font-size:12px;margin-bottom:6px">🧮 '
+    +hrT('معاينة التسوية النهائية (تقدير)','Final settlement preview (estimate)')+'</div>'
+    +row(hrT('سنوات الخدمة','Years of service'),s.years)
+    +row(hrT('رصيد الإجازة السنوية (يوم)','Annual leave balance (days)'),s.leaveDays)
+    +row(hrT('قيمة رصيد الإجازة','Leave balance value'),hr4Money(s.leaveValue))
+    +row(hrT('تقدير نهاية الخدمة','End-of-service estimate'),hr4Money(s.eos))
+    +row(hrT('عمولات مستحقة','Commissions due'),hr4Money(s.commissions))
+    +row(hrT('مستحقات مدرب مستحقة','Trainer earnings due'),hr4Money(s.earnings))
+    +row(hrT('سلف قائمة (خصم)','Outstanding advances (deduct)'),'−'+hr4Money(s.advances))
+    +row(hrT('الصافي التقديري','Estimated net'),hr4Money(s.net))
+    +(s.hasProfile?'':'<div style="color:#E67E22;font-size:11px">⚠️ '
+      +hrT('لا ملف راتب — قيمة الإجازة ونهاية الخدمة صفر حتى يُنشأ ملف راتب.',
+           'No salary profile — leave/EOS values are zero until one exists.')+'</div>')
+    +'</div>';
+}
+function hr4RenderOffboarding(){
+  var canAdd=hrCan('hr-offboarding','add'), canEdit=hrCan('hr-offboarding','edit'),
+      canApprove=hrCan('hr-offboarding','approve');
+  var cases=hr4Offboarding().filter(function(c){
+    return !_hr4State.offStatus||c.status===_hr4State.offStatus;})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var html='<div class="card"><div class="section-title">🚪 '+hrT('إنهاء الخدمة وإخلاء الطرف','Offboarding & clearance')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr4OffboardingForm(\'\')">+ '+hrT('حالة جديدة','New case')+'</button>':'')
+    +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4EosSettingsForm()">⚙️ '+hrT('إعدادات تقدير نهاية الخدمة','EOS estimate settings')+'</button>':'')
+    +hrField('hr4-f-off',hrT('الحالة','Status'),'<select class="fc" onchange="hr4SetFilter(\'offStatus\',this.value)">'
+      +'<option value="">'+hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR4_OFF_STATUS,_hr4State.offStatus)+'</select>')
+    +'</div>'
+    +(cases.length?cases.map(function(c){
+      var person=hrPerson(c.personId);
+      var unreturned=hr4UnreturnedAssets(c.personId);
+      return '<div style="padding:10px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(hrPersonName(c.personId))+'</b> '
+        +hr4Pill(hrLabel(HR4_OFF_STATUS,c.status),'#E67E22')
+        +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(hrLabel(HR4_OFF_TYPES,c.type))
+        +' · '+hrT('آخر يوم ','last day ')+hrEsc(c.lastWorkingDay||'—')
+        +' · '+hrT('إشعار ','notice ')+(+c.noticeDays||0)+' '+hrT('يوم','days')
+        +(c.reason?' · '+hrEsc(c.reason):'')+'</div>'
+        +(unreturned.length?'<div style="color:#E74C3C;font-size:11px">🎒 '
+          +hrT('عهد غير مرجعة: ','Unreturned assets: ')
+          +unreturned.map(function(a){return hrEsc(a.name);}).join('، ')
+          +(c.exception?' — '+hrT('استثناء معتمد: ','exception approved: ')+hrEsc(c.exception.reason):'')
+          +'</div>':'')
+        +'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+        +(canEdit&&c.status==='draft'?'<button class="btn btn-ghost btn-sm" onclick="hr4OffboardingTransition(\''+c.id+'\',\'pending_approval\')">'+hrT('طلب اعتماد','Request approval')+'</button>':'')
+        +(canApprove&&c.status==='pending_approval'?'<button class="btn btn-green btn-sm" onclick="hr4OffboardingTransition(\''+c.id+'\',\'approved\')">✅ '+hrT('اعتماد','Approve')+'</button>':'')
+        +(canApprove&&c.status!=='completed'&&unreturned.length&&!c.exception
+          ?'<button class="btn btn-ghost btn-sm" onclick="hr4ExceptionForm(\''+c.id+'\')">'+hrT('استثناء عهد','Asset exception')+'</button>':'')
+        +((canApprove||canEdit)&&c.status==='approved'
+          ?'<button class="btn btn-teal btn-sm" onclick="hr4CompleteForm(\''+c.id+'\')">'+hrT('إتمام الإنهاء','Complete')+'</button>':'')
+        +'</div></div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'
+        +(c.clearance||[]).map(function(item){
+          var meta=HR4_CLEARANCE.find(function(x){return x[0]===item.key;});
+          var label=meta?hrT(meta[1],meta[2]):item.key;
+          return '<button class="btn btn-sm '+(item.done?'btn-green':'btn-ghost')+'" '
+            +(canEdit&&c.status!=='completed'?'onclick="hr4ClearanceToggle(\''+c.id+'\',\''+item.key+'\')"':'disabled')
+            +'>'+(item.done?'✅':'⬜')+' '+hrEsc(label)+'</button>';
+        }).join('')+'</div>'
+        +(person?hr4SettlementHtml(person,c):'')
+        +'</div>';
+    }).join(''):hrEmpty(hrT('لا حالات إنهاء خدمة.','No offboarding cases.')))
+    +'</div>';
+  return html;
+}
+function hr4AssetRow(a,canEdit,canApprove){
+  var overdue=a.status==='assigned'&&a.expectedReturn&&a.expectedReturn<hrToday();
+  return '<div style="padding:10px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    +'<div><b style="color:#F5F7FA">'+hrEsc(a.name)+'</b> '
+    +hr4Pill(hrLabel(HR4_ASSET_STATUS,a.status),a.status==='assigned'?'#C9A84C':a.status==='available'?'#1A8A5A':'#E74C3C')
+    +(overdue?' '+hr4Pill(hrT('متأخر الإرجاع','Return overdue'),'#E74C3C'):'')
+    +'<div style="color:#6A85A5;font-size:11px">'+hrEsc(a.type||'—')
+    +(a.serial?' · SN '+hrEsc(a.serial):'')
+    +(a.value?' · '+hr4Money(a.value):'')
+    +(a.assignedTo?' · 👤 '+hrEsc(hrPersonName(a.assignedTo))+' '+hrT('منذ','since')+' '+hrEsc(a.assignedAt||''):'')
+    +(a.expectedReturn?' · '+hrT('إرجاع متوقع ','expected return ')+hrEsc(a.expectedReturn):'')
+    +(a.pendingTransfer?' · 🔁 '+hrT('نقل معلق إلى ','transfer pending to ')+hrEsc(hrPersonName(a.pendingTransfer.toPersonId)):'')
+    +'</div></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr4AssetForm(\''+a.id+'\')">✏️</button>':'')
+    +(canEdit&&a.status==='available'?'<button class="btn btn-teal btn-sm" onclick="hr4AssetAssignForm(\''+a.id+'\')">'+hrT('تسليم','Assign')+'</button>':'')
+    +(canEdit&&a.status==='assigned'?'<button class="btn btn-green btn-sm" onclick="hr4AssetReturn(\''+a.id+'\')">'+hrT('إرجاع','Return')+'</button>':'')
+    +(a.status==='assigned'&&!a.pendingTransfer?'<button class="btn btn-ghost btn-sm" onclick="hr4AssetTransferForm(\''+a.id+'\')">'+hrT('طلب نقل','Transfer')+'</button>':'')
+    +(canApprove&&a.pendingTransfer?'<button class="btn btn-green btn-sm" onclick="hr4AssetDecide(\''+a.id+'\',true)">✅ '+hrT('اعتماد النقل','Approve transfer')+'</button>'
+      +'<button class="btn btn-ghost btn-sm" onclick="hr4AssetDecide(\''+a.id+'\',false)">'+hrT('رفض','Reject')+'</button>':'')
+    +(canEdit&&!['lost','retired','archived'].includes(a.status)
+      ?'<button class="btn btn-ghost btn-sm" onclick="hr4AssetReport(\''+a.id+'\',\'lost\')">'+hrT('بلاغ فقد','Lost')+'</button>'
+      +'<button class="btn btn-ghost btn-sm" onclick="hr4AssetReport(\''+a.id+'\',\'damaged\')">'+hrT('بلاغ تلف','Damaged')+'</button>':'')
+    +(canEdit&&['damaged','maintenance'].includes(a.status)
+      ?'<button class="btn btn-ghost btn-sm" onclick="hr4AssetStatus(\''+a.id+'\',\'available\')">'+hrT('إتاحة','Make available')+'</button>':'')
+    +(canEdit&&a.status!=='assigned'&&a.status!=='archived'
+      ?'<button class="btn btn-ghost btn-sm" onclick="hr4AssetStatus(\''+a.id+'\',\'retired\')">'+hrT('استبعاد','Retire')+'</button>':'')
+    +'</div></div></div>';
+}
+function hr4RenderAssets(){
+  var canAdd=hrCan('hr-assets','add'), canEdit=hrCan('hr-assets','edit'),
+      canApprove=hrCan('hr-assets','approve'), canExport=hrCan('hr-assets','export');
+  var list=hr4Assets().filter(function(a){
+    return !_hr4State.assetStatus||a.status===_hr4State.assetStatus;})
+    .sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'ar');});
+  var html='<div class="kpi-grid">'
+    +hrKpi(hrT('أصول مسلمة','Assigned'),hr4Assets().filter(function(a){return a.status==='assigned';}).length,'#C9A84C')
+    +hrKpi(hrT('متاحة','Available'),hr4Assets().filter(function(a){return a.status==='available';}).length,'#1A8A5A')
+    +hrKpi(hrT('مفقودة/تالفة','Lost/damaged'),
+      hr4Assets().filter(function(a){return a.status==='lost'||a.status==='damaged';}).length,'#E74C3C')
+    +hrKpi(hrT('نقل معلق','Pending transfers'),
+      hr4Assets().filter(function(a){return a.pendingTransfer;}).length,'#E67E22')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🎒 '+hrT('سجل العهد والأصول','Asset register')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr4AssetForm(\'\')">+ '+hrT('أصل جديد','New asset')+'</button>':'')
+    +(canExport?'<button class="btn btn-ghost btn-sm" onclick="hr4ExportCsv(\'assets\')">⬇ CSV</button>':'')
+    +hrField('hr4-f-asset',hrT('الحالة','Status'),'<select class="fc" onchange="hr4SetFilter(\'assetStatus\',this.value)">'
+      +'<option value="">'+hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR4_ASSET_STATUS,_hr4State.assetStatus)+'</select>')
+    +'</div>'
+    +(list.length?list.slice(0,300).map(function(a){return hr4AssetRow(a,canEdit,canApprove);}).join('')
+      :hrEmpty(hrT('لا أصول مطابقة.','No matching assets.')))
+    +'</div>';
+  var hist=hr4AssetHistory().slice(0,15);
+  if(hist.length) html+='<div class="card"><div class="section-title">🧾 '+hrT('آخر حركات العهد','Recent asset movements')+'</div>'
+    +hist.map(function(h){
+      var a=hrById(hr4Assets(),h.assetId);
+      return '<div style="padding:6px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px;color:#C7D3E4">'
+        +hrEsc(a?a.name:h.assetId)+' — '+hrEsc(h.action)
+        +(h.fromPersonId?' · '+hrEsc(hrPersonName(h.fromPersonId)):'')
+        +(h.toPersonId?' → '+hrEsc(hrPersonName(h.toPersonId)):'')
+        +(h.note?' · '+hrEsc(h.note):'')
+        +'<div style="color:#6A85A5;font-size:10px">'+hrEsc((h.at||'').slice(0,16).replace('T',' '))+'</div></div>';
+    }).join('')+'</div>';
+  return html;
+}
+function hr4CustodyHtml(personId){
+  var mine=hr4Assets().filter(function(a){return a.assignedTo===personId;});
+  var hist=hr4AssetHistory().filter(function(h){
+    return h.fromPersonId===personId||h.toPersonId===personId;}).slice(0,20);
+  var html='<div class="card"><div class="section-title">🎒 '+hrT('العهدة الحالية','Current custody')+'</div>'
+    +(mine.length?mine.map(function(a){return hr4AssetRow(a,hrCan('hr-assets','edit'),hrCan('hr-assets','approve'));}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا عهدة مسلمة حاليًا.','No assets currently assigned.')+'</div>')
+    +'</div>';
+  if(hist.length) html+='<div class="card"><div class="section-title">🧾 '+hrT('سجل العهدة','Custody history')+'</div>'
+    +hist.map(function(h){
+      var a=hrById(hr4Assets(),h.assetId);
+      return '<div style="padding:6px 0;border-bottom:1px solid rgba(26,46,74,.4);font-size:12px;color:#C7D3E4">'
+        +hrEsc(a?a.name:h.assetId)+' — '+hrEsc(h.action)
+        +'<div style="color:#6A85A5;font-size:10px">'+hrEsc((h.at||'').slice(0,16).replace('T',' '))+'</div></div>';
+    }).join('')+'</div>';
+  return html;
+}
+function hr4ExportCsv(kind){
+  var child=kind==='assets'?'hr-assets':'hr-recruitment';
+  if(!hrCan(child,'export')){ alert(hrT('ليس لديك صلاحية تصدير','No export permission')); return; }
+  var rows=[];
+  if(kind==='assets'){
+    rows=[['Asset','Type','Serial','Status','Assigned To','Assigned At','Expected Return','Value']];
+    hr4Assets().forEach(function(a){rows.push([a.name||'',a.type||'',a.serial||'',a.status||'',
+      hrPersonName(a.assignedTo),a.assignedAt||'',a.expectedReturn||'',
+      hr4CanSeeMoney()?(a.value||''):'']);});
+  } else {
+    rows=[['Candidate','Opening','Stage','Source','Rating','Email (masked)','Phone (masked)','Expected Salary']];
+    hr4Candidates().forEach(function(c){
+      var o=c.openingId?hrById(hr4Openings(),c.openingId):null;
+      rows.push([c.name||'',o?o.title:'',c.stage||'',c.source||'',c.rating||'',
+        hrMask(c.email),hrMask(c.phone),hr4CanSeeMoney()?(c.expectedSalary||''):'']);});
+  }
+  var csv='﻿'+rows.map(function(r){return r.map(function(c){
+    return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='TrainFlow_HR_'+kind+'_'+hrToday()+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+  hrPersist('export',kind,'','',hrT('تصدير ','Export ')+kind);
+  renderHR();
+}
+function hr4DashboardKpis(){
+  if(typeof CU==='undefined'||!CU) return '';
+  var canRec=CU.dept==='ops'||hrCan('hr-recruitment','view');
+  var canOn=CU.dept==='ops'||hrCan('hr-onboarding','view');
+  var canOff=CU.dept==='ops'||hrCan('hr-offboarding','view');
+  var canAssets=CU.dept==='ops'||hrCan('hr-assets','view');
+  if(!canRec&&!canOn&&!canOff&&!canAssets) return '';
+  var weekEnd=hr2DateAdd(hrToday(),7);
+  var html='';
+  if(canRec) html+=hrKpi(hrT('وظائف مفتوحة','Open positions'),
+      hr4Openings().filter(function(o){return o.status==='open';}).length,'#23A0B5')
+    +hrKpi(hrT('مقابلات هذا الأسبوع','Interviews this week'),
+      hr4Interviews().filter(function(i){return i.date>=hrToday()&&i.date<=weekEnd;}).length,'#C9A84C');
+  if(canOn){
+    var overdue=hr4Onboarding().filter(function(x){return x.kind==='instance'&&x.status==='active';})
+      .reduce(function(s,x){return s+hr4OnboardingProgress(x).overdue;},0);
+    html+=hrKpi(hrT('مهام تهيئة متأخرة','Overdue onboarding tasks'),overdue,overdue?'#E74C3C':'#1A8A5A');
+  }
+  if(canOff) html+=hrKpi(hrT('إنهاءات جارية','Offboarding in progress'),
+    hr4Offboarding().filter(function(c){return ['draft','pending_approval','approved'].includes(c.status);}).length,'#E67E22');
+  if(canAssets) html+=hrKpi(hrT('عهد مسلمة','Assets assigned'),
+      hr4Assets().filter(function(a){return a.status==='assigned';}).length,'#C9A84C')
+    +hrKpi(hrT('عهد مفقودة','Assets lost'),
+      hr4Assets().filter(function(a){return a.status==='lost';}).length,'#E74C3C');
+  return html;
+}
+function hr4ApprovalsHtml(){
+  var items=[];
+  if(hrCan('hr-recruitment','approve'))
+    hr4Openings().filter(function(o){return o.status==='pending_approval';}).forEach(function(o){
+      items.push('<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div>🧲 '+hrT('وظيفة بانتظار الاعتماد: ','Opening awaiting approval: ')+'<b>'+hrEsc(o.title)+'</b></div>'
+        +'<button class="btn btn-green btn-sm" onclick="hr4OpeningStatus(\''+o.id+'\',\'open\')">✅ '+hrT('اعتماد وفتح','Approve & open')+'</button></div>');
+    });
+  if(hrCan('hr-offboarding','approve'))
+    hr4Offboarding().filter(function(c){return c.status==='pending_approval';}).forEach(function(c){
+      items.push('<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div>🚪 '+hrT('إنهاء خدمة بانتظار الاعتماد: ','Offboarding awaiting approval: ')+'<b>'+hrEsc(hrPersonName(c.personId))+'</b></div>'
+        +'<button class="btn btn-green btn-sm" onclick="hr4OffboardingTransition(\''+c.id+'\',\'approved\')">✅ '+hrT('اعتماد','Approve')+'</button></div>');
+    });
+  if(hrCan('hr-assets','approve'))
+    hr4Assets().filter(function(a){return a.pendingTransfer;}).forEach(function(a){
+      items.push('<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div>🎒 '+hrT('نقل عهدة معلق: ','Asset transfer pending: ')+'<b>'+hrEsc(a.name)+'</b> → '+hrEsc(hrPersonName(a.pendingTransfer.toPersonId))+'</div>'
+        +'<span><button class="btn btn-green btn-sm" onclick="hr4AssetDecide(\''+a.id+'\',true)">✅</button> '
+        +'<button class="btn btn-ghost btn-sm" onclick="hr4AssetDecide(\''+a.id+'\',false)">'+hrT('رفض','Reject')+'</button></span></div>');
+    });
+  if(!items.length) return '';
+  return '<div class="card"><div class="section-title">✅ '
+    +hrT('اعتمادات التوظيف وإنهاء الخدمة والعهد','Recruitment / offboarding / asset approvals')
+    +' ('+items.length+')</div>'+items.join('')+'</div>';
+}
+function hr4SelfSection(me){
+  var myOnboarding=hr4Onboarding().filter(function(x){
+    return x.kind==='instance'&&x.status!=='archived'
+      &&(x.personId===me.id||(x.tasks||[]).some(function(t){return t.assigneeId===me.id;}));});
+  var myAssets=hr4Assets().filter(function(a){return a.assignedTo===me.id;});
+  var html='';
+  if(myOnboarding.length) html+='<div class="card"><div class="section-title">🌱 '
+    +hrT('مهام التهيئة الخاصة بي','My onboarding tasks')+'</div>'
+    +myOnboarding.map(function(i){return hr4OnboardingCard(i,hrCan('hr-onboarding','edit'));}).join('')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🎒 '+hrT('عهدتي','My custody')+'</div>'
+    +(myAssets.length?myAssets.map(function(a){
+        return hr4AssetRow(a,false,hrCan('hr-assets','approve'));}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا عهدة مسلمة لي حاليًا.','No assets assigned to me.')+'</div>')
+    +'</div>';
+  html+=hr4ApprovalsHtml();
   return html;
 }
 </script>
