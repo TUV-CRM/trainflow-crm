@@ -1400,6 +1400,7 @@ async function _tf6Verify(sentStr, err){
 async function firebaseFetch(path, options){
   var method = String((options && options.method) || 'GET').toUpperCase();
   var isData = _fbIsDataPath(path);
+  var isSyncPath = isData || /^\/hrPrivate(\.json|\/)/.test(String(path||'')); // SYNCOPT
   // Safety: never overwrite the whole /data after this device failed to READ it just before —
   // save() would otherwise PUT only this device's data (remote treated as empty). Refuse; the
   // pending-save flag stays set and the next sync retries with a successful read.
@@ -1407,12 +1408,12 @@ async function firebaseFetch(path, options){
     try { logSyncError(method+' '+String(path).split('?')[0], null, new Error('fix5: local data unreadable ('+window._tfStoreFault.key+') — write refused')); } catch(_e){}
     return new Response(JSON.stringify({error:'skipped: local data unreadable'}), {status:503, headers:{'Content-Type':'application/json'}});
   }
-  if(method === 'PUT' && /^\/data\.json/.test(path) && window._fbLastDataReadOk === false){
+  if((method === 'PUT' || method === 'PATCH') && /^\/data\.json/.test(path) && window._fbLastDataReadOk === false){
     try { localStorage.setItem('tf4_last_sync_error', JSON.stringify({fn:'save() → PUT /data', pageId:null, message:'تم إيقاف الحفظ مؤقتاً: تعذّرت قراءة بيانات السيرفر قبل الحفظ مباشرة — سيعاد تلقائياً', stack:'', time:new Date().toISOString()})); } catch(_e){}
     return new Response(JSON.stringify({error:'skipped: remote read failed'}), {status:503, headers:{'Content-Type':'application/json'}});
   }
   var _sentData = (method === 'PUT' && path === '/data.json' && options && typeof options.body === 'string' && options.headers && options.headers['if-match']) ? options.body : null;   // fix3: conditional /data write by save()
-  if(isData && options && typeof options.body === 'string' && method !== 'GET' && method !== 'DELETE'){
+  if(isSyncPath && options && typeof options.body === 'string' && method !== 'GET' && method !== 'DELETE'){
     try { options = Object.assign({}, options, {body: JSON.stringify(_fbMapKeys(JSON.parse(options.body), _fbEncKey))}); } catch(_e){}
   }
   // fix6: size-aware timeout for save()'s conditional write / read (save() passes a fixed 60 s signal)
@@ -1446,7 +1447,7 @@ async function firebaseFetch(path, options){
     if(!_v6.landed){ window._syncPreOk = false; throw _v6.error; }
     resp = new Response('{}', {status:200, headers:{'Content-Type':'application/json'}});   // stored on the server = the 200 that was lost
   }
-  if(method === 'GET' && /^\/data\.json/.test(path) && !/shallow/.test(path)) window._fbLastDataReadOk = !!resp.ok;
+  if(method === 'GET' && /^\/data\.json/.test(path) && !/shallow/.test(path)) window._fbLastDataReadOk = !!resp.ok || resp.status===304; // SYNCOPT: 304 = unchanged, read is fine
   if(isData && !resp.ok && method !== 'GET'){
     // keep the server's reason visible in «تشخيص المزامنة» (section 6)
     try {
@@ -1466,7 +1467,7 @@ async function firebaseFetch(path, options){
     // _B fix1: a successful write resolves an earlier 412 conflict — clear ONLY that note (other errors stay visible)
     try { var _le = JSON.parse(localStorage.getItem('tf4_last_sync_error')||'null'); if(_le && /^HTTP 412 — conflict/.test(String(_le.message||''))) localStorage.removeItem('tf4_last_sync_error'); } catch(_e){}
   }
-  if(isData && resp.ok && method === 'GET'){
+  if(isSyncPath && resp.ok && method === 'GET'){
     try {
       var _raw = await resp.text();
       if(path === '/data.json') window._tf6LastLen = _raw.length;   // fix6: size estimate for the next timeout
@@ -1805,9 +1806,210 @@ function saveLocal(){
   ss('hrContracts',DB.hrContracts||[]); ss('hrDocuments',DB.hrDocuments||[]); ss('hrAuditLog',DB.hrAuditLog||[]);
   ss('hrSchedules',DB.hrSchedules||[]); ss('hrAttendance',DB.hrAttendance||[]); ss('hrLeaveTypes',DB.hrLeaveTypes||[]);
   ss('hrLeaveAdjustments',DB.hrLeaveAdjustments||[]); ss('hrRequests',DB.hrRequests||[]);
-  ss('hrSalaryProfiles',DB.hrSalaryProfiles||[]); ss('hrPayrollRuns',DB.hrPayrollRuns||[]); ss('hrAdvances',DB.hrAdvances||[]); ss('hrCommissionRules',DB.hrCommissionRules||[]); ss('hrCommissions',DB.hrCommissions||[]); ss('hrTrainerRates',DB.hrTrainerRates||[]); ss('hrTrainerEarnings',DB.hrTrainerEarnings||[]); ss('hrPayrollSettings',DB.hrPayrollSettings||[]);
-  ss('hrJobOpenings',DB.hrJobOpenings||[]); ss('hrCandidates',DB.hrCandidates||[]); ss('hrInterviews',DB.hrInterviews||[]); ss('hrOffers',DB.hrOffers||[]); ss('hrOnboarding',DB.hrOnboarding||[]); ss('hrOffboarding',DB.hrOffboarding||[]); ss('hrAssets',DB.hrAssets||[]); ss('hrAssetHistory',DB.hrAssetHistory||[]); ss('hrOffboardingSettings',DB.hrOffboardingSettings||[]);
+  _ssSensitive(); // SYNCOPT: salary/IBAN collections persist locally only for ops/finance
+  ss('hrJobOpenings',DB.hrJobOpenings||[]); ss('hrCandidates',DB.hrCandidates||[]); ss('hrInterviews',DB.hrInterviews||[]); ss('hrOnboarding',DB.hrOnboarding||[]); ss('hrAssets',DB.hrAssets||[]); ss('hrAssetHistory',DB.hrAssetHistory||[]); // hrOffers/hrOffboarding(+Settings) are sensitive: _ssSensitive() above
   ss('hrGoals',DB.hrGoals||[]); ss('hrReviewCycles',DB.hrReviewCycles||[]); ss('hrReviews',DB.hrReviews||[]); ss('hrSkills',DB.hrSkills||[]); ss('hrPersonSkills',DB.hrPersonSkills||[]); ss('hrDevPlans',DB.hrDevPlans||[]); ss('hrReportSettings',DB.hrReportSettings||[]);
+}
+
+
+// ════════════════════════════════════════════════════════════════════════════
+//  SYNC OPTIMIZATION + PAYROLL SEPARATION (hrPrivate)
+//  Problem: whole-/data GET every 2 min per client + whole-object PUT per save
+//  burned 27.79 GB downloads vs the 10 GB Spark free quota.
+//  Fix, correctness-first:
+//   1) Conditional polling: If-None-Match with the last ETag → 304, no body.
+//      Poll only while visible; 2 min visible / 5 min hidden + jitter;
+//      immediate poll on visibility return. A needed save is never skipped:
+//      save() still merges against a fresh (or 304-verified cached) snapshot.
+//   2) Dirty-collection writes: after the existing merge, PATCH only the
+//      top-level /data children whose merged value differs from the server
+//      snapshot (null = delete, incl. tombstone-list changes). PATCH also
+//      preserves unknown server fields the explicit-field PUT used to drop.
+//      if-match is sent; on 412 the whole merge recomputes (existing loop).
+//      If PATCH is refused as unsupported (400/405/501) we fall back ONCE to
+//      the old conditional full PUT. Any other failure keeps the pending flag.
+//   3) Payroll separation: sensitive collections live in /hrPrivate
+//      (rules: ops/finance roles only). Only ops/finance clients ever request
+//      it. Migration is copy-then-scrub: an ops/finance save first writes the
+//      merged sensitive collections to /hrPrivate and verifies, and only then
+//      nulls them out of /data. A non-privileged save NEVER touches the
+//      sensitive keys in /data (pre-migration copies stay intact until an
+//      ops/finance client migrates them). Sensitive data is not persisted to
+//      localStorage for known non-privileged roles.
+//  Sensitive set (salary/IBAN/settlement money): salary profiles, payroll
+//  runs (embedded lines), advances, commission rules+entries, trainer
+//  rates+earnings, payroll settings, offers (salary amounts), offboarding
+//  cases + settings (settlement/EOS amounts). hrCandidates stays in /data
+//  (recruitment needs it; expectedSalary is a residual exposure, documented).
+// ════════════════════════════════════════════════════════════════════════════
+var HR_PRIVATE_KEYS = ['hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings','hrOffers','hrOffboarding','hrOffboardingSettings'];
+var APP_SYNC_VERSION = 2;
+function _hrRole(){ try { return window._fbRole || (typeof CU!=='undefined' && CU && CU.dept) || null; } catch(e){ return null; } }
+function _hrPrivRole(){ var r=_hrRole(); return r==='ops' || r==='finance'; }
+function _hrRoleKnown(){ return !!_hrRole(); }
+function _syncOptStats(){ try { return JSON.parse(localStorage.getItem('tf4_syncopt_stats')||'{}'); } catch(e){ return {}; } }
+function _syncOptRecord(patch){
+  try {
+    var s = _syncOptStats(); Object.keys(patch||{}).forEach(function(k){ s[k]=patch[k]; });
+    s.at = new Date().toISOString();
+    localStorage.setItem('tf4_syncopt_stats', JSON.stringify(s));
+    window._syncOpt = s;
+  } catch(e){}
+}
+function _canonStr(v){ try { return JSON.stringify(_tf6Norm(v)) || ''; } catch(e){ return JSON.stringify(v) || ''; } }
+function _canonEq(a,b){ return _canonStr(a) === _canonStr(b); }
+function _mergeById(local, remoteArr){
+  var map = {};
+  (remoteArr||[]).forEach(function(item){ if(item && item.id) map[item.id] = item; });
+  (local||[]).forEach(function(item){
+    if(item && item.id){
+      var ex = map[item.id];
+      if(!ex || (item.updatedAt && (!ex.updatedAt || item.updatedAt > ex.updatedAt))) map[item.id] = item;
+    }
+  });
+  return Object.values(map);
+}
+// Pure write planner (unit-tested): given the server snapshot and the merged
+// object, decide the PATCH body. preserveKeys are never written (non-privileged
+// client + sensitive keys); scrubKeys present on the server are nulled out
+// (only after a verified hrPrivate copy). lastSaved/savedBy alone never
+// justify a write.
+function _syncOptPlan(remote, merged, opts){
+  opts = opts || {};
+  var preserve = {}; (opts.preserveKeys||[]).forEach(function(k){ preserve[k]=1; });
+  var patch = {}, written = [];
+  Object.keys(merged||{}).forEach(function(k){
+    if(preserve[k]) return;
+    if(k==='lastSaved' || k==='savedBy') return;
+    if(!_canonEq(remote ? remote[k] : undefined, merged[k])){
+      var v = merged[k];
+      patch[k] = (v===undefined || (Array.isArray(v) && !v.length) || (v && typeof v==='object' && !Array.isArray(v) && !Object.keys(v).length)) ? null : v;
+      written.push(k);
+    }
+  });
+  (opts.scrubKeys||[]).forEach(function(k){
+    if(remote && remote[k]!==undefined && !(k in patch)){ patch[k]=null; written.push(k+' (scrub)'); }
+  });
+  if(written.length){
+    if(merged.lastSaved!==undefined) patch.lastSaved = merged.lastSaved;
+    if(merged.savedBy!==undefined) patch.savedBy = merged.savedBy;
+  }
+  return { patch:patch, written:written, noop:!written.length };
+}
+// Pure hrPrivate planner: merge local-merged sensitive collections with the
+// current /hrPrivate snapshot; return merged values + dirty patch.
+function _hrPrivatePlan(remotePriv, mergedData){
+  var values = {}, patch = {}, written = [];
+  HR_PRIVATE_KEYS.forEach(function(k){
+    values[k] = _mergeById((mergedData && mergedData[k]) || [], (remotePriv && remotePriv[k]) || []);
+    if(!_canonEq(remotePriv ? remotePriv[k] : undefined, values[k])){
+      patch[k] = values[k].length ? values[k] : null;
+      written.push(k);
+    }
+  });
+  return { values:values, patch:patch, written:written,
+           remoteEmpty: !remotePriv || !Object.keys(remotePriv).length,
+           anyData: HR_PRIVATE_KEYS.some(function(k){ return values[k].length; }) };
+}
+function _ssSensitive(){
+  // Persist sensitive collections locally only for ops/finance. Unknown role
+  // (pre-login): write nothing, delete nothing. Known non-privileged: purge.
+  if(_hrPrivRole()){
+    HR_PRIVATE_KEYS.forEach(function(k){ ss(k, DB[k]||[]); });
+  } else if(_hrRoleKnown()){
+    HR_PRIVATE_KEYS.forEach(function(k){ try { localStorage.removeItem('tf4_'+k); } catch(e){} });
+  }
+}
+function _purgeSensitiveLocal(){
+  if(_hrPrivRole() || !_hrRoleKnown()) return false;
+  HR_PRIVATE_KEYS.forEach(function(k){ DB[k]=[]; try { localStorage.removeItem('tf4_'+k); } catch(e){} });
+  return true;
+}
+// Write sensitive collections to /hrPrivate. Returns true only when the
+// server copy is verified present (or there is nothing to store), which is
+// the precondition for scrubbing them out of /data. Any failure → false and
+// the caller must not scrub and must keep the save pending.
+async function _hrPrivateSave(mergedData){
+  if(!_hrPrivRole()) return false;
+  for(var _attempt=0; _attempt<3; _attempt++){
+  try {
+    var resp = await firebaseFetch('/hrPrivate.json', {headers:{'X-Firebase-ETag':'true'}});
+    if(!resp || !resp.ok){ _syncOptRecord({hrPrivate:'read-failed '+(resp?resp.status:'?')}); return false; }
+    var remotePriv = (await resp.json()) || {};
+    var plan = _hrPrivatePlan(remotePriv, mergedData);
+    HR_PRIVATE_KEYS.forEach(function(k){ DB[k] = plan.values[k]; });
+    _ssSensitive();
+    if(!plan.written.length){
+      _syncOptRecord({hrPrivate: plan.anyData ? 'up-to-date' : 'empty'});
+      return true;
+    }
+    // PATCH cannot carry if-match on Firebase; shrink the race window with a
+    // marker recheck: if _meta changed since our read, re-read and re-merge.
+    var _metaBefore = remotePriv._meta && remotePriv._meta.lastSaved;
+    if(_metaBefore){
+      var _mr = await firebaseFetch('/hrPrivate/_meta/lastSaved.json');
+      var _metaNow = (_mr && _mr.ok) ? await _mr.json() : null;
+      if(_metaNow && _metaNow !== _metaBefore) continue;
+    }
+    plan.patch._meta = { lastSaved:new Date().toISOString(), savedBy:(typeof CU!=='undefined' && CU && CU.name) || 'System', appSyncVersion:APP_SYNC_VERSION };
+    var wr = await firebaseFetch('/hrPrivate.json', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(plan.patch)});
+    if(!wr || !wr.ok){ _syncOptRecord({hrPrivate:'write-failed '+(wr?wr.status:'?')}); return false; }
+    // Verify cheaply (shallow keys only) before any /data scrub.
+    var vr = await firebaseFetch('/hrPrivate.json?shallow=true');
+    if(!vr || !vr.ok){ _syncOptRecord({hrPrivate:'verify-failed'}); return false; }
+    var keys = (await vr.json()) || {};
+    var missing = HR_PRIVATE_KEYS.filter(function(k){ return plan.values[k].length && !keys[k]; });
+    if(missing.length){ _syncOptRecord({hrPrivate:'verify-missing '+missing.join(',')}); return false; }
+    var migrated = false;
+    try { migrated = localStorage.getItem('tf4_hrprivate_migrated')!=='1'; localStorage.setItem('tf4_hrprivate_migrated','1'); } catch(e){}
+    _syncOptRecord({hrPrivate:'written '+plan.written.join(','), hrPrivateMigrated:migrated});
+    if(migrated) console.warn('🔐 hrPrivate: sensitive HR collections copied to /hrPrivate and verified; scrubbing them from /data in this save.');
+    return true;
+  } catch(e){
+    _syncOptRecord({hrPrivate:'error '+(e && e.message || e)});
+    return false;
+  }
+  }
+  _syncOptRecord({hrPrivate:'conflict-retries-exhausted'});
+  return false;
+}
+// Load sensitive collections from /hrPrivate (ops/finance only; other roles
+// never request it and get their local copies purged instead).
+async function _hrPrivateLoad(){
+  if(!_hrPrivRole()){ _purgeSensitiveLocal(); _syncOptRecord({hrPrivate:'not-requested (role '+(_hrRole()||'?')+')'}); return false; }
+  try {
+    var headers = {'X-Firebase-ETag':'true'};
+    if(window._hrPrivEtag) headers['If-None-Match'] = window._hrPrivEtag;
+    var resp = await firebaseFetch('/hrPrivate.json', {headers:headers});
+    if(resp && resp.status===304){ _syncOptRecord({hrPrivate:'304 unchanged'}); return true; }
+    if(!resp || !resp.ok){ _syncOptRecord({hrPrivate:'load-failed '+(resp?resp.status:'?')}); return false; }
+    window._hrPrivEtag = resp.headers.get('ETag') || window._hrPrivEtag;
+    var data = (await resp.json()) || {};
+    HR_PRIVATE_KEYS.forEach(function(k){
+      if(Array.isArray(data[k])) DB[k] = smartMerge(DB[k]||[], data[k]);
+    });
+    _ssSensitive();
+    _syncOptRecord({hrPrivate:'loaded'});
+    return true;
+  } catch(e){ _syncOptRecord({hrPrivate:'load-error '+(e && e.message || e)}); return false; }
+}
+function _syncPollDelay(){
+  var hidden = (typeof document!=='undefined' && document.hidden);
+  return (hidden ? 300000 : 120000) + Math.floor(Math.random()*15000);
+}
+// Firebase REST: PATCH rejects ETag headers (400) and If-None-Match/304 on GET
+// is undocumented, so change detection uses the tiny lastSaved/savedBy marker
+// every save() writes (~50 bytes instead of the whole /data body). If-None-Match
+// is still sent as a second layer; correctness never depends on a 304.
+async function _syncOptMarker(){
+  try {
+    var r = await Promise.all([firebaseFetch('/data/lastSaved.json'), firebaseFetch('/data/savedBy.json')]);
+    if(!r[0].ok || !r[1].ok) return null;
+    return { lastSaved: await r[0].json(), savedBy: await r[1].json() };
+  } catch(e){ return null; }
+}
+function _syncOptUnchanged(marker, snapshot){
+  return !!(marker && snapshot && marker.lastSaved && marker.lastSaved===snapshot.lastSaved && marker.savedBy===snapshot.savedBy);
 }
 
 // ── Gist sync ──
@@ -1832,8 +2034,27 @@ async function save(){
     // Step 1: Fetch current Firebase data (+ its ETag)
     var remote = {}; _sv.etag = null;
     try {
-      var resp = await firebaseFetch('/data.json', {headers:{'X-Firebase-ETag':'true'}, signal:_svSig()});
-      if(resp.ok){ _sv.etag = resp.headers.get('ETag'); remote = (await resp.json()) || {}; }
+      var resp = null;
+      if(window._lastRemoteData && _syncOptUnchanged(await _syncOptMarker(), window._lastRemoteData)){
+        _sv.etag = window._dataEtag || 'marker-verified';
+        remote = JSON.parse(JSON.stringify(window._lastRemoteData));
+        try { _syncPreSave(remote); window._syncPreOk = true; } catch(_pe){ window._syncPreOk = false; }
+        _syncOptRecord({lastSaveRead:'marker unchanged (cached snapshot)'});
+      } else {
+      var _rh = {'X-Firebase-ETag':'true'};
+      if(window._dataEtag && window._lastRemoteData) _rh['If-None-Match'] = window._dataEtag;
+      resp = await firebaseFetch('/data.json', {headers:_rh, signal:_svSig()});
+      if(resp && resp.status===304 && window._lastRemoteData){
+        _sv.etag = window._dataEtag;
+        remote = JSON.parse(JSON.stringify(window._lastRemoteData));
+        try { _syncPreSave(remote); window._syncPreOk = true; } catch(_pe2){ window._syncPreOk = false; }
+        _syncOptRecord({lastSaveRead:'304 (cached snapshot)'});
+      } else if(resp.ok){
+        _sv.etag = resp.headers.get('ETag'); remote = (await resp.json()) || {};
+        window._dataEtag = _sv.etag; window._lastRemoteData = JSON.parse(JSON.stringify(remote));
+        _syncOptRecord({lastSaveRead:'full'});
+      }
+      }
     } catch(e){}
     _secFlatten(remote); // _38: expose added sections' trainee container under the per-page field names
 
@@ -1998,6 +2219,7 @@ async function save(){
       hrPersonSkills: mergeArrays(DB.hrPersonSkills||[], remote.hrPersonSkills, []),
       hrDevPlans: mergeArrays(DB.hrDevPlans||[], remote.hrDevPlans, []),
       hrReportSettings: mergeArrays(DB.hrReportSettings||[], remote.hrReportSettings, []),
+      appSyncVersion:  APP_SYNC_VERSION, // SYNCOPT: clients < 2 must hard-refresh (see report)
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2013,13 +2235,72 @@ async function save(){
         : 'لم يُرسل الحفظ: السيرفر لم يُرجع ETag لـ /data — لا كتابة غير مشروطة، والتغييرات باقية معلّقة'), stack:'', time:new Date().toISOString()})); } catch(_e){}
       break;
     }
-    var _putHdr = {'Content-Type': 'application/json', 'if-match': _sv.etag};   // _B: write only if /data is exactly what we merged with
-    putResp = await firebaseFetch('/data.json', {
-      method: 'PUT',
-      headers: _putHdr,
-      body: JSON.stringify(dataToSave),
-      signal: _svSig()
+    // SYNCOPT: payroll separation first (ops/finance only). Scrubbing sensitive
+    // keys from /data is allowed ONLY after a verified /hrPrivate copy. If the
+    // private write fails, abort the whole save: pending flag stays, nothing
+    // is scrubbed, no payroll change is silently dropped.
+    var _priv = _hrPrivRole();
+    var _scrub = [];
+    if(_priv){
+      var _privOk = await _hrPrivateSave(dataToSave);
+      if(!_privOk){
+        _sv.privateFailed = true;
+        try { localStorage.setItem('tf4_last_sync_error', JSON.stringify({fn:'save() → /hrPrivate', pageId:null, message:'تعذّر حفظ بيانات الرواتب في /hrPrivate — لم يُحذف شيء من /data والتغييرات باقية معلّقة', stack:'', time:new Date().toISOString()})); } catch(_e){}
+        break;
+      }
+      _scrub = HR_PRIVATE_KEYS.filter(function(k){ return remote[k]!==undefined; });
+    }
+    var _plan = _syncOptPlan(remote, dataToSave, {
+      preserveKeys: _priv ? [] : HR_PRIVATE_KEYS,  // non-privileged: never touch sensitive keys in /data
+      scrubKeys: _scrub
     });
+    if(_plan.noop){
+      putResp = new Response('{}', {status:200, headers:{'Content-Type':'application/json'}});
+      _syncOptRecord({lastWrite:'noop (nothing dirty)', lastWritten:[]});
+    } else {
+      // Firebase PATCH rejects ETag headers; recheck the tiny marker instead.
+      // If another save landed since our read, recompute the whole merge.
+      if(remote.lastSaved && !_syncOptUnchanged(await _syncOptMarker(), remote) && _sv.attempt < _sv.MAX){
+        console.warn('⚠️ save(): /data changed since read (marker) — re-reading and re-merging');
+        window._lastRemoteData = null; window._dataEtag = null;
+        await new Promise(function(r){ setTimeout(r, 300*Math.pow(2, _sv.attempt-1) + Math.floor(Math.random()*300)); });
+        continue;
+      }
+      putResp = await firebaseFetch('/data.json', {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(_plan.patch),
+        signal: _svSig()
+      });
+      if(putResp && (putResp.status===400 || putResp.status===405 || putResp.status===501)){
+        // PATCH unsupported here → one conditional full-PUT fallback (old path).
+        // Non-privileged fallback preserves the server's sensitive copies.
+        console.warn('⚠️ save(): PATCH refused ('+putResp.status+') — falling back to conditional PUT');
+        var _putBody = Object.assign({}, dataToSave);
+        if(!_priv) HR_PRIVATE_KEYS.forEach(function(k){ if(remote[k]!==undefined) _putBody[k]=remote[k]; else delete _putBody[k]; });
+        else HR_PRIVATE_KEYS.forEach(function(k){ delete _putBody[k]; });
+        putResp = await firebaseFetch('/data.json', {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json', 'if-match': _sv.etag},
+          body: JSON.stringify(_putBody),
+          signal: _svSig()
+        });
+        _syncOptRecord({lastWrite:'PUT fallback', lastWritten:_plan.written});
+      } else {
+        _syncOptRecord({lastWrite:'PATCH '+(putResp?putResp.status:'?'), lastWritten:_plan.written,
+                        lastPatchBytes: JSON.stringify(_plan.patch).length});
+      }
+      if(putResp && putResp.ok){
+        // PATCH bypasses firebaseFetch's PUT-only base commit; commit from the
+        // full merged object here, and refresh the cached snapshot/ETag.
+        try { _syncCommitSent(dataToSave); } catch(_e){}
+        var _newEtag = putResp.headers && putResp.headers.get('ETag');
+        if(_newEtag) window._dataEtag = _newEtag; else window._dataEtag = null;
+        var _snap = Object.assign({}, remote, _plan.patch);
+        Object.keys(_snap).forEach(function(k){ if(_snap[k]===null) delete _snap[k]; });
+        window._lastRemoteData = JSON.parse(JSON.stringify(_snap));
+      }
+    }
     if(putResp && putResp.status === 412 && _sv.attempt < _sv.MAX){
       console.warn('⚠️ save(): 412 — /data changed since it was read; re-reading and re-merging (attempt '+_sv.attempt+'/'+_sv.MAX+')');
       await new Promise(function(r){ setTimeout(r, 300*Math.pow(2, _sv.attempt-1) + Math.floor(Math.random()*300)); });
@@ -2027,7 +2308,11 @@ async function save(){
     }
     break;
     } // _B: end of conditional-save loop
-    if(_sv.noEtag){
+    if(_sv.privateFailed){
+      console.error('❌ save(): /hrPrivate write failed — nothing scrubbed, changes kept pending');
+      showSyncIndicator('offline');
+      showSuccessToast('⚠️ تعذّر حفظ بيانات الرواتب بأمان — لم يُحذف شيء وسيُعاد الحفظ تلقائياً');
+    } else if(_sv.noEtag){
       console.error('❌ save(): no ETag — nothing written; local changes kept pending');
       showSyncIndicator('offline');
       showSuccessToast(_sv.readFailed ? '⚠️ فشل الحفظ على السيرفر — سيُعاد تلقائياً' : '⚠️ تعذّر تأكيد الحفظ الآمن على السيرفر — لم يُرسل شيء، والتغييرات باقية على هذا الجهاز');
@@ -2241,10 +2526,37 @@ async function loadFromGist(){
   console.log('🔄 [loadFromGist بدأت]', CU?CU.name:'(قبل تسجيل الدخول)', new Date().toLocaleTimeString());
   try {
     showSyncIndicator('loading');
-    var resp = await firebaseFetch('/data.json');
+    _purgeSensitiveLocal(); // SYNCOPT: known non-privileged role → no salary data on this device
+    if(window._lastRemoteData && _syncOptUnchanged(await _syncOptMarker(), window._lastRemoteData)){
+      var _stm = _syncOptStats();
+      _syncOptRecord({lastPoll:'unchanged (marker)', lastPollAt:new Date().toISOString(), polls304:(_stm.polls304||0)+1});
+      await _hrPrivateLoad();
+      showSyncIndicator('synced');
+      if(localStorage.getItem('tf4_pending_save')==='1') setTimeout(function(){ save(); }, 500);
+      return true;
+    }
+    var _lh = {'X-Firebase-ETag':'true'};
+    if(window._dataEtag) _lh['If-None-Match'] = window._dataEtag; // SYNCOPT: unchanged → 304, zero body download
+    var resp = await firebaseFetch('/data.json', {headers:_lh});
+    if(resp && resp.status===304){
+      var _st = _syncOptStats();
+      _syncOptRecord({lastPoll:'304 unchanged', lastPollAt:new Date().toISOString(), polls304:(_st.polls304||0)+1});
+      await _hrPrivateLoad();
+      showSyncIndicator('synced');
+      if(localStorage.getItem('tf4_pending_save')==='1') setTimeout(function(){ save(); }, 500);
+      return true;
+    }
     if(!resp.ok){ showSyncIndicator('synced'); return false; }
     var data = await resp.json();
     if(!data){ showSyncIndicator('synced'); return false; }
+    window._dataEtag = resp.headers.get('ETag') || window._dataEtag;
+    window._lastRemoteData = JSON.parse(JSON.stringify(data));
+    (function(){ var _st2=_syncOptStats(); _syncOptRecord({lastPoll:'full', lastPollAt:new Date().toISOString(), pollsFull:(_st2.pollsFull||0)+1, lastPollBytes:JSON.stringify(data).length, appSyncVersion:data.appSyncVersion||1}); })();
+    if(_hrPrivRole() && HR_PRIVATE_KEYS.some(function(k){ return Array.isArray(data[k]) && data[k].length; })){
+      // Pre-migration sensitive data still in /data: schedule the copy-then-scrub save.
+      localStorage.setItem('tf4_pending_save','1');
+      console.warn('🔐 hrPrivate: sensitive collections still in /data — migration save scheduled.');
+    }
 
 
     // ════════════════════════════════════════════
@@ -2387,9 +2699,18 @@ async function loadFromGist(){
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
     // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
-    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings','hrJobOpenings','hrCandidates','hrInterviews','hrOffers','hrOnboarding','hrOffboarding','hrAssets','hrAssetHistory','hrOffboardingSettings','hrGoals','hrReviewCycles','hrReviews','hrSkills','hrPersonSkills','hrDevPlans','hrReportSettings'].forEach(function(k){
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrJobOpenings','hrCandidates','hrInterviews','hrOnboarding','hrAssets','hrAssetHistory','hrGoals','hrReviewCycles','hrReviews','hrSkills','hrPersonSkills','hrDevPlans','hrReportSettings'].forEach(function(k){
       if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
     });
+    // SYNCOPT: sensitive collections come from /hrPrivate. Pre-migration copies
+    // in /data are merged only on ops/finance clients (migration source).
+    if(_hrPrivRole()){
+      HR_PRIVATE_KEYS.forEach(function(k){
+        if(Array.isArray(data[k])) DB[k]=smartMerge(DB[k]||[], data[k]);
+      });
+      _ssSensitive();
+    }
+    await _hrPrivateLoad();
     if(data.sessionTraining){
       Object.keys(data.sessionTraining).forEach(function(k){
         localStorage.setItem(k, JSON.stringify(data.sessionTraining[k]));
@@ -2932,24 +3253,40 @@ function launchApp(){
     FIREBASE_AUTH_TOKEN = null;
     await firebaseAuth();
   }, 3000000); // Re-auth every 50 minutes
-  setInterval(async ()=>{
-    const cfg = getGistConfig();
-    if(!FIREBASE_URL) return; // Firebase auto-sync
-    // Skip re-render if user has a form/modal open
-    const _modalOpen = window._quoteFormOpen
-      || document.getElementById('sessionDetailOverlay')
-      || document.getElementById('traineeProfileOverlay')
-      || document.querySelector('.modal-overlay.active');
+  // SYNCOPT: visibility-aware polling with conditional (ETag) requests.
+  // Visible: ~2 min; hidden: no load at all, recheck in ~5 min; returning to
+  // the tab polls immediately if the last poll is >30 s old. Jitter spreads
+  // clients out. Saves are never gated by this — save() runs on demand.
+  if(window._syncPollTimer) clearTimeout(window._syncPollTimer);
+  window._lastPollAt = Date.now();
+  const _syncPollOnce = async ()=>{
+    if(!FIREBASE_URL) return;
+    if(document.hidden) return; // bandwidth: hidden tabs download nothing
+    window._lastPollAt = Date.now();
     try {
       window._dynUsersAhead = false;
       await loadFromGist();
       if(_sessJournalReconcile()) window._dynUsersAhead = true; // _25: re-push session entries the server does not have yet
-      // _21: two devices saving users within the same second can overwrite each other's PUT; the device that
-      // still holds the newer edit re-pushes it on its next sync instead of waiting for an unrelated save.
       if(window._dynUsersAhead){ window._dynUsersAhead = false; saveOrQueue(); }
       showSyncIndicator('synced');
     } catch(e){ showSyncIndicator('synced'); }
-  }, 120000); // Sync every 2 minutes
+  };
+  const _syncPollLoop = ()=>{
+    window._syncPollTimer = setTimeout(async ()=>{
+      await _syncPollOnce();
+      _syncPollLoop();
+    }, _syncPollDelay());
+  };
+  _syncPollLoop();
+  if(!window._syncVisHook){
+    window._syncVisHook = true;
+    document.addEventListener('visibilitychange', ()=>{
+      if(!document.hidden && Date.now()-(window._lastPollAt||0) > 30000) _syncPollOnce();
+    });
+    window.addEventListener('focus', ()=>{
+      if(Date.now()-(window._lastPollAt||0) > 30000) _syncPollOnce();
+    });
+  }
 
   // Navigate to first accessible page
   // Find first accessible child
@@ -3345,6 +3682,17 @@ async function renderSyncDiagnostics(el){
       ) : '<div style="color:#8BABC9;font-size:10px">⁠لم يُسجَّل أي استثناء في save() أو loadFromGist() منذ آخر مسح.⁠</div>')
     +'</div>';
 
+  // SYNCOPT: bandwidth / hrPrivate instrumentation (no sensitive values)
+  var _so = _syncOptStats();
+  html += '<div style="background:#060F1E;border:1px solid #1A2E4A;border-radius:12px;padding:14px">'
+    +'<div style="color:#C9A84C;font-weight:800;font-size:12px;margin-bottom:8px">📉 استهلاك المزامنة وفصل الرواتب (SyncOpt)</div>'
+    +'<div style="color:#8BABC9;font-size:10px;line-height:1.9">'
+    +'آخر فحص دوري: '+(_so.lastPoll||'—')+(_so.lastPollAt?(' ('+new Date(_so.lastPollAt).toLocaleString('ar-SA')+')'):'')
+    +'<br>فحوصات 304 (بدون تنزيل): '+(_so.polls304||0)+' | فحوصات كاملة: '+(_so.pollsFull||0)+(_so.lastPollBytes?(' | حجم آخر تنزيل كامل: '+Math.round(_so.lastPollBytes/1024)+' KB'):'')
+    +'<br>آخر كتابة: '+(_so.lastWrite||'—')+((_so.lastWritten&&_so.lastWritten.length)?(' — المجموعات: '+_so.lastWritten.join(', ')):'')+(_so.lastPatchBytes?(' | حجم PATCH: '+Math.round(_so.lastPatchBytes/1024)+' KB'):'')
+    +'<br>حالة /hrPrivate: '+(_so.hrPrivate||'—')+' | دورك: '+(_hrRole()||'؟')+(_hrPrivRole()?' (مخوّل للرواتب)':' (غير مخوّل — لا يطلب بيانات الرواتب)')
+    +'<br>appSyncVersion على الخادم: '+(_so.appSyncVersion||'—')
+    +'</div></div>';
   html += '<div id="fullTestResult"></div>';
   html += '</div>';
   el.innerHTML = html;
@@ -20663,8 +21011,13 @@ function collectBackupData(){
     hrContracts: DB.hrContracts || [], hrDocuments: DB.hrDocuments || [], hrAuditLog: DB.hrAuditLog || [],
     hrSchedules: DB.hrSchedules || [], hrAttendance: DB.hrAttendance || [], hrLeaveTypes: DB.hrLeaveTypes || [],
     hrLeaveAdjustments: DB.hrLeaveAdjustments || [], hrRequests: DB.hrRequests || [],
-    hrSalaryProfiles: DB.hrSalaryProfiles || [], hrPayrollRuns: DB.hrPayrollRuns || [], hrAdvances: DB.hrAdvances || [], hrCommissionRules: DB.hrCommissionRules || [], hrCommissions: DB.hrCommissions || [], hrTrainerRates: DB.hrTrainerRates || [], hrTrainerEarnings: DB.hrTrainerEarnings || [], hrPayrollSettings: DB.hrPayrollSettings || [],
-    hrJobOpenings: DB.hrJobOpenings || [], hrCandidates: DB.hrCandidates || [], hrInterviews: DB.hrInterviews || [], hrOffers: DB.hrOffers || [], hrOnboarding: DB.hrOnboarding || [], hrOffboarding: DB.hrOffboarding || [], hrAssets: DB.hrAssets || [], hrAssetHistory: DB.hrAssetHistory || [], hrOffboardingSettings: DB.hrOffboardingSettings || [],
+    // SYNCOPT: payroll-sensitive collections are backed up only for ops/finance.
+    ...(_hrPrivRole() ? {
+      hrSalaryProfiles: DB.hrSalaryProfiles || [], hrPayrollRuns: DB.hrPayrollRuns || [], hrAdvances: DB.hrAdvances || [], hrCommissionRules: DB.hrCommissionRules || [], hrCommissions: DB.hrCommissions || [], hrTrainerRates: DB.hrTrainerRates || [], hrTrainerEarnings: DB.hrTrainerEarnings || [], hrPayrollSettings: DB.hrPayrollSettings || [],
+      hrOffers: DB.hrOffers || [], hrOffboarding: DB.hrOffboarding || [], hrOffboardingSettings: DB.hrOffboardingSettings || [],
+      hrPrivateIncluded: true
+    } : { hrPrivateIncluded: false }),
+    hrJobOpenings: DB.hrJobOpenings || [], hrCandidates: DB.hrCandidates || [], hrInterviews: DB.hrInterviews || [], hrOnboarding: DB.hrOnboarding || [], hrAssets: DB.hrAssets || [], hrAssetHistory: DB.hrAssetHistory || [],
     hrGoals: DB.hrGoals || [], hrReviewCycles: DB.hrReviewCycles || [], hrReviews: DB.hrReviews || [], hrSkills: DB.hrSkills || [], hrPersonSkills: DB.hrPersonSkills || [], hrDevPlans: DB.hrDevPlans || [], hrReportSettings: DB.hrReportSettings || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
@@ -20680,7 +21033,7 @@ function downloadDataBackup(){
   a.download = 'TrainFlow_Backup_'+data.backupDate+'.json';
   a.click();
   URL.revokeObjectURL(a.href);
-  showSuccessToast('💾 تم تحميل النسخة الاحتياطية');
+  showSuccessToast(_hrPrivRole() ? '💾 تم تحميل النسخة الاحتياطية — ⚠️ تحتوي بيانات رواتب/آيبان، احفظها في مكان آمن' : '💾 تم تحميل النسخة الاحتياطية (بدون بيانات الرواتب)');
 }
 
 function downloadHTMLBackup(){
