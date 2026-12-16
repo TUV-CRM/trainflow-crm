@@ -1778,6 +1778,8 @@ let DB = {
      trainers: ls('trainers',[]),
    hrPeople: ls('hrPeople',[]), hrDepartments: ls('hrDepartments',[]), hrJobTitles: ls('hrJobTitles',[]),
    hrContracts: ls('hrContracts',[]), hrDocuments: ls('hrDocuments',[]), hrAuditLog: ls('hrAuditLog',[]),
+   hrSchedules: ls('hrSchedules',[]), hrAttendance: ls('hrAttendance',[]), hrLeaveTypes: ls('hrLeaveTypes',[]),
+   hrLeaveAdjustments: ls('hrLeaveAdjustments',[]), hrRequests: ls('hrRequests',[]),
    trainees: ls('trainees',[{id:'tn1',name:'سعد المطيري',company:'أرامكو',course:'OSHA 30 Hrs. General Industry',phone:'+966502222222',start:'2025-06-01',status:'نشط'},{id:'tn2',name:'نورة العتيبي',company:'سابك',course:'BLS – Saudi Heart Association',phone:'+966503333333',start:'2025-05-15',status:'خريج'},{id:'tn3',name:'محمد الغامدي',company:'NEOM',course:'Fire Watch Training (5 Cards + 1 Certificate)',phone:'+966504444444',start:'2025-06-10',status:'نشط'}]),
 };
 
@@ -1793,6 +1795,8 @@ function saveLocal(){
   ss('trainees',DB.trainees);
   ss('hrPeople',DB.hrPeople||[]); ss('hrDepartments',DB.hrDepartments||[]); ss('hrJobTitles',DB.hrJobTitles||[]);
   ss('hrContracts',DB.hrContracts||[]); ss('hrDocuments',DB.hrDocuments||[]); ss('hrAuditLog',DB.hrAuditLog||[]);
+  ss('hrSchedules',DB.hrSchedules||[]); ss('hrAttendance',DB.hrAttendance||[]); ss('hrLeaveTypes',DB.hrLeaveTypes||[]);
+  ss('hrLeaveAdjustments',DB.hrLeaveAdjustments||[]); ss('hrRequests',DB.hrRequests||[]);
 }
 
 // ── Gist sync ──
@@ -1954,6 +1958,11 @@ async function save(){
       hrContracts:     mergeArrays(DB.hrContracts||[], remote.hrContracts, []),
       hrDocuments:     mergeArrays(DB.hrDocuments||[], remote.hrDocuments, []),
       hrAuditLog:      mergeArrays(DB.hrAuditLog||[], remote.hrAuditLog, []),
+      hrSchedules:     mergeArrays(DB.hrSchedules||[], remote.hrSchedules, []),
+      hrAttendance:    mergeArrays(DB.hrAttendance||[], remote.hrAttendance, []),
+      hrLeaveTypes:    mergeArrays(DB.hrLeaveTypes||[], remote.hrLeaveTypes, []),
+      hrLeaveAdjustments: mergeArrays(DB.hrLeaveAdjustments||[], remote.hrLeaveAdjustments, []),
+      hrRequests:      mergeArrays(DB.hrRequests||[], remote.hrRequests, []),
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2343,7 +2352,7 @@ async function loadFromGist(){
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
     // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
-    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog'].forEach(function(k){
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests'].forEach(function(k){
       if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
     });
     if(data.sessionTraining){
@@ -2938,6 +2947,8 @@ function buildSidebar(){
       if(ch._sec) return _secUserCanView(); // _38: added course section — inherits the Trainees unit permission
       if(ch._cert) return (typeof _certCanView==='function') ? _certCanView() : !!(CU && CU.dept==='ops');   // _64 (+_66: module may load after session restore)
       if(ch.page==='hr' && CU && CU.dept==='ops') return true; // HR Batch 1: ops admin always sees HR
+      if(ch.key==='hr-self') return true; // HR Batch 2: self-service for every linked employee (own data only)
+      if((ch.key==='hr-attendance'||ch.key==='hr-requests') && typeof hr2IsManager==='function' && hr2IsManager()) return true; // manager team view
       // Check old page-level permission
       if(!CU.pages.includes(ch.page)) return false;
       // Check granular sub-page permission (if configured)
@@ -3053,7 +3064,7 @@ function navigate(page){
 function navigatePage(page){
   const _isSecPage = _secIsCustom(page);
   if(page==='certs'){ if(!CU || typeof _certCanView!=='function' || !_certCanView()){ showDenied('ops'); return; } } else // _64 (+_66 guard)
-  if(!CU || (_isSecPage ? !_secUserCanView() : (!CU.pages.includes(page) && !(page==='hr' && CU.dept==='ops')))){showDenied(page);return;}
+  if(!CU || (_isSecPage ? !_secUserCanView() : (!CU.pages.includes(page) && page!=='hr'))){showDenied(page);return;}
   if(_isSecPage) _secEnsurePageEl(page);
   activePage = page;
   // Clear all pages and re-render target
@@ -20558,6 +20569,8 @@ function collectBackupData(){
     trainers: DB.trainers || [],
     hrPeople: DB.hrPeople || [], hrDepartments: DB.hrDepartments || [], hrJobTitles: DB.hrJobTitles || [],
     hrContracts: DB.hrContracts || [], hrDocuments: DB.hrDocuments || [], hrAuditLog: DB.hrAuditLog || [],
+    hrSchedules: DB.hrSchedules || [], hrAttendance: DB.hrAttendance || [], hrLeaveTypes: DB.hrLeaveTypes || [],
+    hrLeaveAdjustments: DB.hrLeaveAdjustments || [], hrRequests: DB.hrRequests || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
     backedUpBy: CU ? CU.name : 'System'
@@ -23147,11 +23160,15 @@ var TF_GUIDE_DATA = {
       {key:'hr-people',label:'الموظفون والمتعاونون',icon:'👥',page:'hr'},
       {key:'hr-org',label:'الأقسام والوظائف',icon:'🏢',page:'hr'},
       {key:'hr-contracts',label:'العقود',icon:'📄',page:'hr'},
-      {key:'hr-documents',label:'المستندات والاعتمادات',icon:'🗂️',page:'hr'}
+      {key:'hr-documents',label:'المستندات والاعتمادات',icon:'🗂️',page:'hr'},
+      {key:'hr-attendance',label:'الحضور والدوام',icon:'🕘',page:'hr'},
+      {key:'hr-leave',label:'الإجازات والأرصدة',icon:'🌴',page:'hr'},
+      {key:'hr-requests',label:'الطلبات والاعتمادات',icon:'📝',page:'hr'},
+      {key:'hr-self',label:'طلباتي',icon:'🙋',page:'hr'}
     ]});
   }
   if(typeof PERM_MAP!=='undefined'){
-    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات']]
+    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-self','طلباتي (خدمة ذاتية)']]
       .forEach(function(p){ PERM_MAP[p[0]]={label:p[1],section:'الموارد البشرية'}; });
   }
   if(typeof ALL_PAGES!=='undefined' && !ALL_PAGES.some(function(p){return p.key==='hr';}))
@@ -23212,6 +23229,9 @@ function hrExpiryBadge(dateStr){
 function hrCan(childKey,action){
   if(typeof CU==='undefined'||!CU) return false;
   if(CU.dept==='ops') return true;
+  // HR Batch 2: self-service is available to every signed-in user, strictly
+  // scoped to their own linked hrPerson record in the UI/data helpers.
+  if(childKey==='hr-self') return action==='view'||action==='add'||action==='edit';
   if(!(CU.pages||[]).includes('hr')) return false;
   var perms=(typeof getUserPerms==='function')?getUserPerms(CU.id):null;
   if(perms && perms.pages && perms.pages.length){
@@ -23328,7 +23348,7 @@ function hrKpi(label,value,color,sub){
     +(sub?'<div class="kpi-change" style="color:#6A85A5">'+hrEsc(sub)+'</div>':'')+'</div>';
 }
 function hrTabFromChild(){
-  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents'};
+  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-self':'self'};
   return map[(typeof currentChildKey!=='undefined'?currentChildKey:'')] || _hrState.tab || 'dashboard';
 }
 function hrSetTab(tab){
@@ -23365,17 +23385,19 @@ function renderHR(){
   var pg=document.getElementById('page-hr'); if(!pg) return;
   var tab=hrTabFromChild(); _hrState.tab=tab;
   var childKey='hr-'+tab;
-  if(!hrCan(childKey,'view')){
+  if(!hrCan(childKey,'view') && !(typeof hr2CanViewTab==='function' && hr2CanViewTab(tab))){
     pg.innerHTML='<div class="denied"><div style="font-size:48px">🔒</div><h2 style="color:#F5F7FA">'
       +hrT('غير مصرح','Access denied')+'</h2><p>'+hrT('ليس لديك صلاحية لهذا القسم','You do not have access to this section')+'</p></div>';
     return;
   }
   var tabs=[['dashboard','📊',hrT('لوحة HR','HR Dashboard')],['people','👥',hrT('الموظفون والمتعاونون','People')],
     ['org','🏢',hrT('الأقسام والوظائف','Org & Jobs')],['contracts','📄',hrT('العقود','Contracts')],
-    ['documents','🗂️',hrT('المستندات والاعتمادات','Documents')]];
+    ['documents','🗂️',hrT('المستندات والاعتمادات','Documents')],
+    ['attendance','🕘',hrT('الحضور والدوام','Attendance')],['leave','🌴',hrT('الإجازات والأرصدة','Leave & Balances')],
+    ['requests','📝',hrT('الطلبات والاعتمادات','Requests & Approvals')],['self','🙋',hrT('طلباتي','My Requests')]];
   var head='<div class="page-header"><div><div class="page-title">🧑‍💼 '+hrT('الموارد البشرية','Human Resources')+'</div>'
     +'<div class="page-sub">'+hrT('ملفات الأشخاص والأقسام والعقود والمستندات والانتهاءات','People, org, contracts, documents and expiries')+'</div></div></div>'
-    +'<div class="tab-bar" style="flex-wrap:wrap">'+tabs.filter(function(tb){return hrCan('hr-'+tb[0],'view');}).map(function(tb){
+    +'<div class="tab-bar" style="flex-wrap:wrap">'+tabs.filter(function(tb){return hrCan('hr-'+tb[0],'view')||(typeof hr2CanViewTab==='function'&&hr2CanViewTab(tb[0]));}).map(function(tb){
       return '<button class="tab'+(tab===tb[0]?' active':'')+'" onclick="hrSetTab(\''+tb[0]+'\')">'+tb[1]+' '+hrEsc(tb[2])+'</button>';
     }).join('')+'</div>';
   var body='';
@@ -23385,6 +23407,10 @@ function renderHR(){
   else if(tab==='org') body=hrRenderOrg();
   else if(tab==='contracts') body=hrRenderContracts();
   else if(tab==='documents') body=hrRenderDocuments();
+  else if(tab==='attendance') body=hr2RenderAttendance();
+  else if(tab==='leave') body=hr2RenderLeave();
+  else if(tab==='requests') body=hr2RenderRequests();
+  else if(tab==='self') body=hr2RenderSelf();
   pg.innerHTML=head+body;
 }
 
@@ -23400,6 +23426,7 @@ function hrRenderDashboard(){
     +hrKpi(hrT('متعاونون خارجيون','External collaborators'),active.filter(function(p){return p.type==='external';}).length)
     +hrKpi(hrT('انتهاءات خلال 30 يوم','Expiring in 30 days'),exp30.length,exp30.length?'#E67E22':'#1A8A5A')
     +hrKpi(hrT('مستندات ناقصة','Missing documents'),missing.reduce(function(a,x){return a+x.m.length;},0),missing.length?'#C9A84C':'#1A8A5A')
+    +(typeof hr2DashboardKpis==='function'?hr2DashboardKpis():'')
     +'</div>';
   if(!people.length) html+=hrEmpty(hrT('لا توجد ملفات أشخاص بعد. ابدأ بإضافة أول موظف أو متعاون من تبويب «الموظفون والمتعاونون».',
     'No people yet. Add the first employee or collaborator from the People tab.'));
@@ -23896,6 +23923,1099 @@ function hrArchiveDoc(id){
   renderHR();
 }
 
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR MODULE — Batch 2: schedules, attendance, leave & balances,
+//  requests/approvals (leave, permission, correction, overtime),
+//  self-service. No hard delete; archive/cancel by status only.
+//  Self-service (hr-self) is open to every signed-in user but strictly
+//  scoped to their own linked hrPerson; managers see direct reports.
+// ════════════════════════════════════════════════════════════════════
+var _hr2State={attFrom:'',attTo:'',attDept:'',attPerson:'',attStatus:'',bulkDate:'',
+  month:'',leavePerson:'',leaveYear:'',reqStatus:'',reqKind:''};
+var HR2_ATT_STATUS={present:['حاضر','Present'],late:['متأخر','Late'],absent:['غائب','Absent'],
+  leave:['إجازة','On leave'],mission:['مهمة خارجية','External mission'],holiday:['عطلة','Holiday'],remote:['عمل عن بعد','Remote']};
+var HR2_REQ_KIND={leave:['طلب إجازة','Leave request'],permission:['إذن','Permission'],
+  correction:['تصحيح حضور','Attendance correction'],overtime:['ساعات إضافية','Overtime'],other:['طلب آخر','Other request']};
+var HR2_REQ_STATUS={pending_manager:['بانتظار اعتماد المدير','Pending manager'],pending_hr:['بانتظار اعتماد HR','Pending HR'],
+  approved:['معتمد','Approved'],rejected:['مرفوض','Rejected'],cancelled:['ملغي','Cancelled']};
+var HR2_DAY_NAMES=[['الأحد','Sun'],['الاثنين','Mon'],['الثلاثاء','Tue'],['الأربعاء','Wed'],['الخميس','Thu'],['الجمعة','Fri'],['السبت','Sat']];
+
+function hr2Schedules(){ return hrArr('hrSchedules'); }
+function hr2Attendance(){ return hrArr('hrAttendance'); }
+function hr2LeaveTypes(){ return hrArr('hrLeaveTypes'); }
+function hr2Adjustments(){ return hrArr('hrLeaveAdjustments'); }
+function hr2Requests(){ return hrArr('hrRequests'); }
+function hr2MyPerson(){
+  if(typeof CU==='undefined'||!CU) return null;
+  return hrPeople().find(function(p){return p.userId && p.userId===CU.id;})||null;
+}
+function hr2TeamIds(personId){
+  return hrPeople().filter(function(p){return p.managerId===personId && p.status==='active';})
+    .map(function(p){return p.id;});
+}
+function hr2IsManager(){ var me=hr2MyPerson(); return !!(me && hr2TeamIds(me.id).length); }
+function hr2CanViewTab(tab){
+  if(tab==='self') return true;
+  if((tab==='attendance'||tab==='requests') && hr2IsManager()) return true;
+  return false;
+}
+// People the current user may see in attendance/requests: HR permission = all,
+// manager = self + direct reports, otherwise self only.
+function hr2ScopedPeople(childKey){
+  var active=hrPeople().filter(function(p){return p.status==='active';});
+  if(hrCan(childKey,'view')) return active;
+  var me=hr2MyPerson(); if(!me) return [];
+  var ids=[me.id].concat(hr2TeamIds(me.id));
+  return active.filter(function(p){return ids.includes(p.id);});
+}
+function hr2CanSeePerson(childKey,personId){
+  return hr2ScopedPeople(childKey).some(function(p){return p.id===personId;});
+}
+function hr2DateAdd(dateStr,days){
+  var d=new Date(dateStr+'T00:00:00'); d.setDate(d.getDate()+days);
+  return d.toISOString().slice(0,10);
+}
+function hr2DatesBetween(from,to){
+  var out=[],cur=from,guard=0;
+  while(cur && to && cur<=to && guard<400){ out.push(cur); cur=hr2DateAdd(cur,1); guard++; }
+  return out;
+}
+function hr2TimeMin(t){
+  if(!t) return null;
+  var m=String(t).match(/^(\d{1,2}):(\d{2})/); if(!m) return null;
+  return (+m[1])*60+(+m[2]);
+}
+
+// ── Work schedules ──
+function hr2DefaultSchedule(){
+  return {id:'',name:hrT('الافتراضي (الأحد–الخميس)','Default (Sun–Thu)'),workDays:[0,1,2,3,4],
+    startTime:'08:00',endTime:'16:00',graceMinutes:15,breakMinutes:60,mode:'onsite',status:'active'};
+}
+function hr2ScheduleFor(person){
+  if(!person) return hr2DefaultSchedule();
+  var active=hr2Schedules().filter(function(s){return s.status!=='archived';});
+  var byPerson=active.find(function(s){return (s.personIds||[]).includes(person.id);});
+  if(byPerson) return byPerson;
+  var byDept=person.departmentId?active.find(function(s){return (s.departmentIds||[]).includes(person.departmentId);}):null;
+  return byDept||hr2DefaultSchedule();
+}
+function hr2IsWorkday(person,dateStr){
+  var sch=hr2ScheduleFor(person);
+  var dow=new Date(dateStr+'T00:00:00').getDay();
+  return (sch.workDays||[0,1,2,3,4]).includes(dow);
+}
+function hr2LateMinutes(person,dateStr,checkIn){
+  var sch=hr2ScheduleFor(person);
+  var start=hr2TimeMin(sch.startTime), ci=hr2TimeMin(checkIn);
+  if(start===null||ci===null) return 0;
+  return Math.max(0,ci-(start+(+sch.graceMinutes||0)));
+}
+function hr2ScheduleForm(id){
+  if(!hrCan('hr-attendance',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var s=id?hrById(hr2Schedules(),id):{workDays:[0,1,2,3,4],startTime:'08:00',endTime:'16:00',graceMinutes:15,breakMinutes:60,mode:'onsite',departmentIds:[],personIds:[]};
+  var days=HR2_DAY_NAMES.map(function(d,i){
+    return '<label style="display:inline-flex;gap:4px;align-items:center;margin:2px 6px 2px 0;color:#C7D3E4;font-size:12px">'
+      +'<input type="checkbox" class="hr2-s-day" value="'+i+'"'+((s.workDays||[]).includes(i)?' checked':'')+'>'+hrT(d[0],d[1])+'</label>';
+  }).join('');
+  var deptOpts=hrDepts().filter(function(d){return d.status!=='archived';}).map(function(d){
+    return '<option value="'+hrEsc(d.id)+'"'+((s.departmentIds||[]).includes(d.id)?' selected':'')+'>'+hrEsc(d.name)+'</option>';}).join('');
+  var personOpts=hrPeople().filter(function(p){return p.status==='active';}).map(function(p){
+    return '<option value="'+hrEsc(p.id)+'"'+((s.personIds||[]).includes(p.id)?' selected':'')+'>'+hrEsc(p.name)+'</option>';}).join('');
+  var body=hrField('hr2-s-name',hrT('اسم الجدول','Schedule name'),hrInput('hr2-s-name',s.name))
+    +hrField('hr2-s-mode',hrT('نمط العمل','Work mode'),hrSelect('hr2-s-mode',hrEnumOptions(
+      {onsite:['حضوري','Onsite'],remote:['عن بعد','Remote'],hybrid:['هجين','Hybrid']},s.mode||'onsite')))
+    +hrField('hr2-s-start',hrT('بداية الدوام','Start'),hrInput('hr2-s-start',s.startTime,'time'))
+    +hrField('hr2-s-end',hrT('نهاية الدوام','End'),hrInput('hr2-s-end',s.endTime,'time'))
+    +hrField('hr2-s-grace',hrT('فترة السماح (دقيقة)','Grace minutes'),hrInput('hr2-s-grace',s.graceMinutes,'number','min="0"'))
+    +hrField('hr2-s-break',hrT('الاستراحة (دقيقة)','Break minutes'),hrInput('hr2-s-break',s.breakMinutes,'number','min="0"'))
+    +hrField('',hrT('أيام العمل','Work days'),'<div>'+days+'</div>',true)
+    +hrField('hr2-s-depts',hrT('يُطبق على أقسام (اختيار متعدد)','Apply to departments'),'<select class="fc" id="hr2-s-depts" multiple size="4">'+deptOpts+'</select>')
+    +hrField('hr2-s-people',hrT('يُطبق على أشخاص (يتغلب على القسم)','Apply to people (overrides department)'),'<select class="fc" id="hr2-s-people" multiple size="4">'+personOpts+'</select>');
+  hrOpenForm(id?hrT('تعديل جدول دوام','Edit schedule'):hrT('جدول دوام جديد','New schedule'),body,
+    "hr2SaveSchedule('"+(id||'')+"')");
+}
+function hr2MultiVal(id){
+  var el=document.getElementById(id); if(!el) return [];
+  return Array.prototype.slice.call(el.selectedOptions||[]).map(function(o){return o.value;});
+}
+function hr2SaveSchedule(id){
+  var name=hrVal('hr2-s-name'); if(!name){ alert(hrT('أدخل اسم الجدول','Enter schedule name')); return; }
+  var days=Array.prototype.slice.call(document.querySelectorAll('.hr2-s-day:checked'))
+    .map(function(c){return +c.value;});
+  if(!days.length){ alert(hrT('اختر يوم عمل واحدًا على الأقل','Pick at least one work day')); return; }
+  var rec=id?hrById(hr2Schedules(),id):{id:hrId('hrs'),status:'active'};
+  Object.assign(rec,{name:name,mode:hrVal('hr2-s-mode'),startTime:hrVal('hr2-s-start')||'08:00',
+    endTime:hrVal('hr2-s-end')||'16:00',graceMinutes:+hrVal('hr2-s-grace')||0,
+    breakMinutes:+hrVal('hr2-s-break')||0,workDays:days,
+    departmentIds:hr2MultiVal('hr2-s-depts'),personIds:hr2MultiVal('hr2-s-people')});
+  hrTouch(rec,!id); if(!id) hr2Schedules().push(rec);
+  hrPersist(id?'update':'create','schedule',rec.id,'',hrT('جدول دوام: ','Schedule: ')+name);
+  hrCloseForm(); renderHR();
+}
+function hr2ArchiveSchedule(id){
+  var s=hrById(hr2Schedules(),id); if(!s) return;
+  if(!confirm(hrT('أرشفة جدول «'+s.name+'»؟','Archive schedule "'+s.name+'"?'))) return;
+  s.status='archived'; hrTouch(s,false);
+  hrPersist('archive','schedule',s.id,'',hrT('أرشفة جدول دوام: ','Archived schedule: ')+s.name);
+  renderHR();
+}
+
+// ── Attendance ──
+function hr2AttRecord(personId,date){
+  return hr2Attendance().find(function(a){return a.personId===personId&&a.date===date&&!a.archived;})||null;
+}
+function hr2UpsertAttendance(personId,date,fields,source){
+  var person=hrPerson(personId);
+  var rec=hr2AttRecord(personId,date);
+  var isNew=!rec;
+  if(isNew){ rec={id:hrId('hra2'),personId:personId,date:date,source:source||'manual'}; hr2Attendance().push(rec); }
+  Object.assign(rec,fields);
+  if(source) rec.source=source;
+  if(rec.status==='present'||rec.status==='late'||rec.status==='remote'){
+    rec.lateMinutes=hr2LateMinutes(person,date,rec.checkIn);
+    if(rec.status!=='remote') rec.status=rec.lateMinutes>0?'late':'present';
+  } else rec.lateMinutes=0;
+  hrTouch(rec,isNew);
+  return rec;
+}
+function hr2AttForm(personId,date){
+  var canEdit=hrCan('hr-attendance','edit')||hrCan('hr-attendance','add');
+  if(!canEdit){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hr2ScopedPeople('hr-attendance');
+  var rec=(personId&&date)?hr2AttRecord(personId,date):null;
+  var body=hrField('hr2-a-person',hrT('الشخص','Person'),hrSelect('hr2-a-person',
+      hrOptions(people,personId||'',function(p){return p.name;})))
+    +hrField('hr2-a-date',hrT('التاريخ','Date'),hrInput('hr2-a-date',date||hrToday(),'date'))
+    +hrField('hr2-a-status',hrT('الحالة','Status'),hrSelect('hr2-a-status',hrEnumOptions(HR2_ATT_STATUS,rec?rec.status:'present')))
+    +hrField('hr2-a-in',hrT('وقت الحضور','Check-in'),hrInput('hr2-a-in',rec?rec.checkIn:'','time'))
+    +hrField('hr2-a-out',hrT('وقت الانصراف','Check-out'),hrInput('hr2-a-out',rec?rec.checkOut:'','time'))
+    +hrField('hr2-a-ot',hrT('ساعات إضافية','Overtime hours'),hrInput('hr2-a-ot',rec?rec.overtimeHours:'','number','min="0" step="0.5"'))
+    +hrField('hr2-a-notes',hrT('ملاحظات','Notes'),hrInput('hr2-a-notes',rec?rec.notes:''),true);
+  hrOpenForm(hrT('تسجيل / تعديل حضور','Record / edit attendance'),body,'hr2SaveAttendance()');
+}
+function hr2SaveAttendance(){
+  var personId=hrVal('hr2-a-person'), date=hrVal('hr2-a-date');
+  if(!personId||!date){ alert(hrT('اختر الشخص والتاريخ','Pick person and date')); return; }
+  if(!hr2CanSeePerson('hr-attendance',personId)){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var rec=hr2UpsertAttendance(personId,date,{status:hrVal('hr2-a-status'),checkIn:hrVal('hr2-a-in'),
+    checkOut:hrVal('hr2-a-out'),overtimeHours:+hrVal('hr2-a-ot')||0,notes:hrVal('hr2-a-notes')},'manual');
+  hrPersist('update','attendance',rec.id,personId,
+    hrT('حضور ','Attendance ')+hrPersonName(personId)+' '+date+' '+hrLabel(HR2_ATT_STATUS,rec.status));
+  hrCloseForm(); renderHR();
+}
+function hr2BulkPresent(){
+  if(!hrCan('hr-attendance','add')&&!hrCan('hr-attendance','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var date=_hr2State.bulkDate||hrToday();
+  var people=hr2ScopedPeople('hr-attendance');
+  var created=0;
+  people.forEach(function(p){
+    if(hr2AttRecord(p.id,date)) return; // never overwrite exceptions
+    if(!hr2IsWorkday(p,date)) return;
+    hr2UpsertAttendance(p.id,date,{status:'present',checkIn:'',checkOut:'',overtimeHours:0,notes:''},'bulk');
+    created++;
+  });
+  hrPersist('create','attendance','','',hrT('حضور جماعي ','Bulk attendance ')+date+' ('+created+')');
+  renderHR();
+}
+function hr2MonthSummary(personId,month){
+  var sum={present:0,late:0,absent:0,leave:0,mission:0,holiday:0,remote:0,lateMinutes:0,overtimeHours:0};
+  hr2Attendance().filter(function(a){return a.personId===personId&&!a.archived&&(a.date||'').slice(0,7)===month;})
+    .forEach(function(a){
+      if(sum[a.status]!==undefined) sum[a.status]++;
+      sum.lateMinutes+=+a.lateMinutes||0;
+      sum.overtimeHours+=+a.overtimeHours||0;
+    });
+  hr2Requests().filter(function(r){return r.kind==='overtime'&&r.status==='approved'&&r.personId===personId
+      &&(r.startDate||'').slice(0,7)===month;})
+    .forEach(function(r){ sum.overtimeHours+=+r.hours||0; });
+  return sum;
+}
+function hr2ExportAttendance(){
+  if(!hrCan('hr-attendance','export')){ alert(hrT('ليس لديك صلاحية تصدير','No export permission')); return; }
+  var rows=[['Date','Person','Department','Status','Check-in','Check-out','Late minutes','Overtime hours','Source','Notes']];
+  hr2FilteredAttendance().forEach(function(a){
+    var p=hrPerson(a.personId);
+    rows.push([a.date,hrPersonName(a.personId),p?hrDeptName(p.departmentId):'',a.status,a.checkIn||'',a.checkOut||'',
+      a.lateMinutes||0,a.overtimeHours||0,a.source||'',a.notes||'']);
+  });
+  var csv='\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='TrainFlow_HR_attendance_'+hrToday()+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+  hrPersist('export','attendance','','',hrT('تصدير الحضور','Export attendance'));
+  renderHR();
+}
+function hr2FilteredAttendance(){
+  var ids=hr2ScopedPeople('hr-attendance').map(function(p){return p.id;});
+  return hr2Attendance().filter(function(a){
+    if(a.archived||!ids.includes(a.personId)) return false;
+    if(_hr2State.attFrom&&a.date<_hr2State.attFrom) return false;
+    if(_hr2State.attTo&&a.date>_hr2State.attTo) return false;
+    if(_hr2State.attPerson&&a.personId!==_hr2State.attPerson) return false;
+    if(_hr2State.attStatus&&a.status!==_hr2State.attStatus) return false;
+    if(_hr2State.attDept){ var p=hrPerson(a.personId); if(!p||p.departmentId!==_hr2State.attDept) return false; }
+    return true;
+  }).sort(function(x,y){return (y.date+x.personId).localeCompare(x.date+y.personId);});
+}
+function hr2SetFilter(key,value){ _hr2State[key]=value; renderHR(); }
+function hr2RenderAttendance(){
+  var canAdd=hrCan('hr-attendance','add'), canEdit=hrCan('hr-attendance','edit');
+  var people=hr2ScopedPeople('hr-attendance');
+  if(!_hr2State.month) _hr2State.month=hrToday().slice(0,7);
+  if(!_hr2State.bulkDate) _hr2State.bulkDate=hrToday();
+  var today=hrToday();
+  var todayRecs=hr2Attendance().filter(function(a){return a.date===today&&!a.archived
+    &&people.some(function(p){return p.id===a.personId;});});
+  var html='<div class="kpi-grid">'
+    +hrKpi(hrT('حاضر اليوم','Present today'),todayRecs.filter(function(a){return a.status==='present'||a.status==='remote';}).length,'#1A8A5A')
+    +hrKpi(hrT('متأخر اليوم','Late today'),todayRecs.filter(function(a){return a.status==='late';}).length,'#E67E22')
+    +hrKpi(hrT('غائب اليوم','Absent today'),todayRecs.filter(function(a){return a.status==='absent';}).length,'#E74C3C')
+    +hrKpi(hrT('في إجازة اليوم','On leave today'),todayRecs.filter(function(a){return a.status==='leave';}).length,'#C9A84C')
+    +'</div>';
+  // schedules
+  var schedules=hr2Schedules().filter(function(s){return s.status!=='archived';});
+  html+='<div class="card"><div class="section-title">🗓️ '+hrT('جداول الدوام','Work schedules')
+    +(canAdd?' <button class="btn btn-teal btn-sm" onclick="hr2ScheduleForm(\'\')">+ '+hrT('جدول جديد','New schedule')+'</button>':'')+'</div>'
+    +(schedules.length?schedules.map(function(s){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(s.name)+'</b> <span style="color:#6A85A5;font-size:12px">'
+        +(s.workDays||[]).map(function(d){return hrT(HR2_DAY_NAMES[d][0],HR2_DAY_NAMES[d][1]);}).join('، ')
+        +' · '+hrEsc(s.startTime)+'–'+hrEsc(s.endTime)+' · '+hrT('سماح ','grace ')+(+s.graceMinutes||0)+hrT(' د','m')
+        +' · '+hrT('أقسام: ','depts: ')+(s.departmentIds||[]).length+' · '+hrT('أشخاص: ','people: ')+(s.personIds||[]).length+'</span></div>'
+        +(canEdit?'<div><button class="btn btn-ghost btn-sm" onclick="hr2ScheduleForm(\''+s.id+'\')">'+hrT('تعديل','Edit')+'</button> '
+          +'<button class="btn btn-ghost btn-sm" onclick="hr2ArchiveSchedule(\''+s.id+'\')">'+hrT('أرشفة','Archive')+'</button></div>':'')
+        +'</div>';}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا جداول بعد — يُستخدم الافتراضي: الأحد–الخميس 08:00–16:00 بسماح 15 دقيقة.',
+        'No schedules yet — default Sun–Thu 08:00–16:00, 15m grace applies.')+'</div>')
+    +'</div>';
+  // bulk + filters
+  html+='<div class="card"><div class="section-title">🕘 '+hrT('الحضور اليومي','Daily attendance')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px">'
+    +hrField('hr2-bulk-date',hrT('تاريخ الإدخال الجماعي','Bulk date'),
+      '<input class="fc" id="hr2-bulk-date" type="date" value="'+_hr2State.bulkDate+'" onchange="hr2SetFilter(\'bulkDate\',this.value)">')
+    +((canAdd||canEdit)?'<button class="btn btn-teal" onclick="hr2BulkPresent()">✔ '+hrT('تسجيل الكل حاضرًا','Mark all present')+'</button>'
+      +'<button class="btn btn-ghost" onclick="hr2AttForm(\'\',\'\')">+ '+hrT('تسجيل فردي','Single entry')+'</button>':'')
+    +(hrCan('hr-attendance','export')?'<button class="btn btn-ghost" onclick="hr2ExportAttendance()">⬇ CSV</button>':'')
+    +'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">'
+    +hrField('hr2-f-from',hrT('من','From'),'<input class="fc" type="date" value="'+_hr2State.attFrom+'" onchange="hr2SetFilter(\'attFrom\',this.value)">')
+    +hrField('hr2-f-to',hrT('إلى','To'),'<input class="fc" type="date" value="'+_hr2State.attTo+'" onchange="hr2SetFilter(\'attTo\',this.value)">')
+    +hrField('hr2-f-dept',hrT('القسم','Department'),'<select class="fc" onchange="hr2SetFilter(\'attDept\',this.value)">'
+      +hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),_hr2State.attDept,function(d){return d.name;},hrT('كل الأقسام','All departments'))+'</select>')
+    +hrField('hr2-f-person',hrT('الشخص','Person'),'<select class="fc" onchange="hr2SetFilter(\'attPerson\',this.value)">'
+      +hrOptions(people,_hr2State.attPerson,function(p){return p.name;},hrT('كل الأشخاص','All people'))+'</select>')
+    +hrField('hr2-f-status',hrT('الحالة','Status'),'<select class="fc" onchange="hr2SetFilter(\'attStatus\',this.value)">'
+      +'<option value="">'+hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR2_ATT_STATUS,_hr2State.attStatus)+'</select>')
+    +'</div>';
+  var recs=hr2FilteredAttendance();
+  html+=recs.length?'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('التاريخ','Date')+'</th><th>'+hrT('الشخص','Person')
+    +'</th><th>'+hrT('الحالة','Status')+'</th><th>'+hrT('حضور','In')+'</th><th>'+hrT('انصراف','Out')+'</th><th>'
+    +hrT('تأخير (د)','Late (m)')+'</th><th>'+hrT('إضافي (س)','OT (h)')+'</th><th></th></tr></thead><tbody>'
+    +recs.slice(0,300).map(function(a){
+      return '<tr><td>'+hrEsc(a.date)+'</td><td>'+hrEsc(hrPersonName(a.personId))+'</td><td>'
+        +hrEsc(hrLabel(HR2_ATT_STATUS,a.status))+'</td><td dir="ltr">'+hrEsc(a.checkIn||'—')+'</td><td dir="ltr">'
+        +hrEsc(a.checkOut||'—')+'</td><td>'+(+a.lateMinutes||0)+'</td><td>'+(+a.overtimeHours||0)+'</td><td>'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr2AttForm(\''+a.personId+'\',\''+a.date+'\')">'+hrT('تعديل','Edit')+'</button>':'')
+        +'</td></tr>';}).join('')+'</tbody></table></div>'
+    :hrEmpty(hrT('لا سجلات حضور مطابقة.','No matching attendance records.'));
+  html+='</div>';
+  // monthly summary
+  html+='<div class="card"><div class="section-title">📅 '+hrT('الملخص الشهري','Monthly summary')+'</div>'
+    +hrField('hr2-month',hrT('الشهر','Month'),'<input class="fc" type="month" value="'+_hr2State.month
+      +'" onchange="hr2SetFilter(\'month\',this.value)">')
+    +'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')+'</th><th>'+hrT('حاضر','Present')+'</th><th>'
+    +hrT('متأخر','Late')+'</th><th>'+hrT('غائب','Absent')+'</th><th>'+hrT('إجازة','Leave')+'</th><th>'
+    +hrT('عن بعد','Remote')+'</th><th>'+hrT('دقائق تأخير','Late min')+'</th><th>'+hrT('إضافي (س)','OT (h)')+'</th></tr></thead><tbody>'
+    +people.map(function(p){ var s=hr2MonthSummary(p.id,_hr2State.month);
+      return '<tr><td>'+hrEsc(p.name)+'</td><td>'+s.present+'</td><td>'+s.late+'</td><td>'+s.absent+'</td><td>'
+        +s.leave+'</td><td>'+s.remote+'</td><td>'+s.lateMinutes+'</td><td>'+s.overtimeHours+'</td></tr>';}).join('')
+    +'</tbody></table></div></div>';
+  return html;
+}
+
+// ── Leave types & balances ──
+// Defaults are editable settings seeded only when no types exist at all;
+// they are starting values for institute policy, not legal claims.
+function hr2EnsureLeaveTypes(){
+  if(hr2LeaveTypes().length) return;
+  var defaults=[
+    {id:'lt_annual',name:'إجازة سنوية',nameEn:'Annual leave',paid:true,annualDays:21,accrual:'monthly',carryoverCap:10,requiresAttachment:false,countCalendarDays:false},
+    {id:'lt_sick',name:'إجازة مرضية',nameEn:'Sick leave',paid:true,annualDays:15,accrual:'annual',carryoverCap:0,requiresAttachment:true,countCalendarDays:false},
+    {id:'lt_emergency',name:'إجازة اضطرارية',nameEn:'Emergency leave',paid:true,annualDays:5,accrual:'annual',carryoverCap:0,requiresAttachment:false,countCalendarDays:false},
+    {id:'lt_unpaid',name:'إجازة بدون راتب',nameEn:'Unpaid leave',paid:false,annualDays:0,accrual:'annual',carryoverCap:0,requiresAttachment:false,countCalendarDays:false}
+  ];
+  defaults.forEach(function(d){ d.status='active'; d.isDefault=true; hrTouch(d,true); hr2LeaveTypes().push(d); });
+  hrPersist('create','leaveType','','',hrT('تهيئة أنواع إجازات افتراضية قابلة للتعديل','Seeded editable default leave types'));
+}
+function hr2LeaveType(id){ return hrById(hr2LeaveTypes(),id); }
+function hr2LeaveDays(person,type,from,to){
+  var dates=hr2DatesBetween(from,to);
+  if(type&&type.countCalendarDays) return dates.length;
+  return dates.filter(function(d){return hr2IsWorkday(person,d);}).length;
+}
+function hr2LeaveUsed(personId,typeId,year,statuses){
+  return hr2Requests().filter(function(r){
+    return r.kind==='leave'&&r.personId===personId&&r.leaveTypeId===typeId
+      &&statuses.includes(r.status)&&(r.startDate||'').slice(0,4)===String(year);
+  }).reduce(function(a,r){return a+(+r.daysCount||0);},0);
+}
+function hr2Balance(personId,typeId,year){
+  year=+year||new Date().getFullYear();
+  var type=hr2LeaveType(typeId);
+  if(!type) return {entitlement:0,used:0,pending:0,remaining:0,adjustments:0,carryover:0};
+  var annual=+type.annualDays||0;
+  var _person=hrPerson(personId); // Excel import may set a per-person entitlement
+  if(typeId==='lt_annual'&&_person&&_person.annualLeaveEntitlement!==undefined&&_person.annualLeaveEntitlement!==null)
+    annual=+_person.annualLeaveEntitlement||0;
+  var now=new Date();
+  var accrued=annual;
+  if(type.accrual==='monthly'){
+    if(year===now.getFullYear()) accrued=Math.round(annual*(now.getMonth()+1)/12*10)/10;
+    else if(year>now.getFullYear()) accrued=0;
+  }
+  var adj=hr2Adjustments().filter(function(a){return a.personId===personId&&a.leaveTypeId===typeId&&+a.year===year;})
+    .reduce(function(s,a){return s+(+a.days||0);},0);
+  var carryover=0;
+  if((+type.carryoverCap||0)>0){
+    var prevAdj=hr2Adjustments().filter(function(a){return a.personId===personId&&a.leaveTypeId===typeId&&+a.year===year-1;})
+      .reduce(function(s,a){return s+(+a.days||0);},0);
+    var prevRemaining=annual+prevAdj-hr2LeaveUsed(personId,typeId,year-1,['approved']);
+    carryover=Math.min(+type.carryoverCap,Math.max(0,prevRemaining));
+  }
+  var entitlement=accrued+adj+carryover;
+  var used=hr2LeaveUsed(personId,typeId,year,['approved']);
+  var pending=hr2LeaveUsed(personId,typeId,year,['pending_manager','pending_hr']);
+  return {entitlement:entitlement,accrued:accrued,adjustments:adj,carryover:carryover,
+    used:used,pending:pending,remaining:entitlement-used};
+}
+function hr2LeaveTypeForm(id){
+  if(!hrCan('hr-leave',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var t=id?hr2LeaveType(id):{paid:true,annualDays:21,accrual:'monthly',carryoverCap:0};
+  var body=hrField('hr2-lt-name',hrT('الاسم (عربي)','Name (Arabic)'),hrInput('hr2-lt-name',t.name))
+    +hrField('hr2-lt-nameen',hrT('الاسم (إنجليزي)','Name (English)'),hrInput('hr2-lt-nameen',t.nameEn))
+    +hrField('hr2-lt-days',hrT('الاستحقاق السنوي (يوم)','Annual entitlement (days)'),hrInput('hr2-lt-days',t.annualDays,'number','min="0" step="0.5"'))
+    +hrField('hr2-lt-accrual',hrT('طريقة الاستحقاق','Accrual'),hrSelect('hr2-lt-accrual',hrEnumOptions(
+      {monthly:['شهري','Monthly'],annual:['سنوي كامل','Full annual']},t.accrual||'annual')))
+    +hrField('hr2-lt-carry',hrT('سقف الترحيل (يوم)','Carryover cap (days)'),hrInput('hr2-lt-carry',t.carryoverCap,'number','min="0"'))
+    +hrField('hr2-lt-paid',hrT('مدفوعة؟','Paid?'),hrSelect('hr2-lt-paid',
+      '<option value="1"'+(t.paid?' selected':'')+'>'+hrT('مدفوعة','Paid')+'</option><option value="0"'+(!t.paid?' selected':'')+'>'+hrT('غير مدفوعة','Unpaid')+'</option>'))
+    +hrField('hr2-lt-attach',hrT('تتطلب مرفقًا/مرجعًا؟','Attachment required?'),hrSelect('hr2-lt-attach',
+      '<option value="0"'+(!t.requiresAttachment?' selected':'')+'>'+hrT('لا','No')+'</option><option value="1"'+(t.requiresAttachment?' selected':'')+'>'+hrT('نعم','Yes')+'</option>'))
+    +hrField('hr2-lt-cal',hrT('احتساب أيام العطلة الأسبوعية؟','Count weekends?'),hrSelect('hr2-lt-cal',
+      '<option value="0"'+(!t.countCalendarDays?' selected':'')+'>'+hrT('لا — أيام عمل فقط','No — workdays only')+'</option><option value="1"'+(t.countCalendarDays?' selected':'')+'>'+hrT('نعم — أيام تقويمية','Yes — calendar days')+'</option>'));
+  hrOpenForm(id?hrT('تعديل نوع إجازة','Edit leave type'):hrT('نوع إجازة جديد','New leave type'),body,
+    "hr2SaveLeaveType('"+(id||'')+"')");
+}
+function hr2SaveLeaveType(id){
+  var name=hrVal('hr2-lt-name'); if(!name){ alert(hrT('أدخل الاسم','Enter name')); return; }
+  var rec=id?hr2LeaveType(id):{id:hrId('lt'),status:'active'};
+  Object.assign(rec,{name:name,nameEn:hrVal('hr2-lt-nameen'),annualDays:+hrVal('hr2-lt-days')||0,
+    accrual:hrVal('hr2-lt-accrual'),carryoverCap:+hrVal('hr2-lt-carry')||0,
+    paid:hrVal('hr2-lt-paid')==='1',requiresAttachment:hrVal('hr2-lt-attach')==='1',
+    countCalendarDays:hrVal('hr2-lt-cal')==='1'});
+  hrTouch(rec,!id); if(!id) hr2LeaveTypes().push(rec);
+  hrPersist(id?'update':'create','leaveType',rec.id,'',hrT('نوع إجازة: ','Leave type: ')+name);
+  hrCloseForm(); renderHR();
+}
+function hr2ArchiveLeaveType(id){
+  var t=hr2LeaveType(id); if(!t) return;
+  if(!confirm(hrT('أرشفة نوع الإجازة «'+t.name+'»؟','Archive leave type "'+t.name+'"?'))) return;
+  t.status='archived'; hrTouch(t,false);
+  hrPersist('archive','leaveType',t.id,'',hrT('أرشفة نوع إجازة: ','Archived leave type: ')+t.name);
+  renderHR();
+}
+function hr2AdjustForm(personId,typeId){
+  if(!hrCan('hr-leave','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var year=_hr2State.leaveYear||new Date().getFullYear();
+  var body=hrField('hr2-adj-days',hrT('التعديل (أيام، موجب أو سالب)','Adjustment days (+/-)'),hrInput('hr2-adj-days','','number','step="0.5"'))
+    +hrField('hr2-adj-year',hrT('السنة','Year'),hrInput('hr2-adj-year',year,'number'))
+    +hrField('hr2-adj-reason',hrT('السبب (إلزامي)','Reason (required)'),hrInput('hr2-adj-reason',''),true);
+  hrOpenForm(hrT('تعديل رصيد افتتاحي','Opening balance adjustment')+' — '+hrPersonName(personId),body,
+    "hr2SaveAdjust('"+personId+"','"+typeId+"')");
+}
+function hr2SaveAdjust(personId,typeId){
+  var days=+hrVal('hr2-adj-days'), reason=hrVal('hr2-adj-reason');
+  if(!days||!reason){ alert(hrT('أدخل عدد الأيام والسبب','Enter days and reason')); return; }
+  var rec={id:hrId('hradj'),personId:personId,leaveTypeId:typeId,year:+hrVal('hr2-adj-year')||new Date().getFullYear(),
+    days:days,reason:reason};
+  hrTouch(rec,true); hr2Adjustments().push(rec);
+  hrPersist('create','leaveAdjustment',rec.id,personId,
+    hrT('تعديل رصيد ','Balance adjustment ')+hrPersonName(personId)+' '+(days>0?'+':'')+days+': '+reason);
+  hrCloseForm(); renderHR();
+}
+function hr2BalancesTable(personId,year,canAdjust){
+  var types=hr2LeaveTypes().filter(function(t){return t.status!=='archived';});
+  return '<div class="tbl-wrap"><table><thead><tr><th>'+hrT('النوع','Type')+'</th><th>'+hrT('الاستحقاق','Entitlement')
+    +'</th><th>'+hrT('المستخدم','Used')+'</th><th>'+hrT('قيد الاعتماد','Pending')+'</th><th>'+hrT('المتبقي','Remaining')
+    +'</th>'+(canAdjust?'<th></th>':'')+'</tr></thead><tbody>'
+    +types.map(function(t){ var b=hr2Balance(personId,t.id,year);
+      return '<tr><td>'+hrEsc(hrT(t.name,t.nameEn||t.name))+(t.paid?'':' ('+hrT('غير مدفوعة','unpaid')+')')+'</td><td>'
+        +b.entitlement+'</td><td>'+b.used+'</td><td>'+b.pending+'</td><td><b style="color:'
+        +(b.remaining<0?'#E74C3C':'#1A8A5A')+'">'+b.remaining+'</b></td>'
+        +(canAdjust?'<td><button class="btn btn-ghost btn-sm" onclick="hr2AdjustForm(\''+personId+'\',\''+t.id+'\')">'
+          +hrT('تعديل رصيد','Adjust')+'</button></td>':'')+'</tr>';}).join('')
+    +'</tbody></table></div>';
+}
+function hr2RenderLeave(){
+  hr2EnsureLeaveTypes();
+  var canAdd=hrCan('hr-leave','add'), canEdit=hrCan('hr-leave','edit');
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  if(!_hr2State.leaveYear) _hr2State.leaveYear=new Date().getFullYear();
+  if(!_hr2State.leavePerson&&people.length) _hr2State.leavePerson=people[0].id;
+  var types=hr2LeaveTypes().filter(function(t){return t.status!=='archived';});
+  var html=hr2ImportCard()+'<div class="card"><div class="section-title">🌴 '+hrT('أنواع الإجازات','Leave types')
+    +(canAdd?' <button class="btn btn-teal btn-sm" onclick="hr2LeaveTypeForm(\'\')">+ '+hrT('نوع جديد','New type')+'</button>':'')+'</div>'
+    +'<div style="color:#6A85A5;font-size:12px;margin-bottom:8px">'
+    +hrT('القيم الافتراضية إعدادات قابلة للتعديل حسب سياسة المعهد والأنظمة المعمول بها، وليست أرقامًا ثابتة في الكود.',
+      'Defaults are editable settings per institute policy and applicable regulations, not hard-coded values.')+'</div>'
+    +types.map(function(t){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(hrT(t.name,t.nameEn||t.name))+'</b> <span style="color:#6A85A5;font-size:12px">'
+        +(+t.annualDays||0)+' '+hrT('يوم/سنة','days/yr')+' · '+(t.paid?hrT('مدفوعة','paid'):hrT('غير مدفوعة','unpaid'))
+        +' · '+(t.accrual==='monthly'?hrT('استحقاق شهري','monthly accrual'):hrT('استحقاق سنوي','annual accrual'))
+        +' · '+hrT('ترحيل حتى ','carryover up to ')+(+t.carryoverCap||0)
+        +(t.requiresAttachment?' · '+hrT('يتطلب مرفقًا','attachment required'):'')+'</span></div>'
+        +(canEdit?'<div><button class="btn btn-ghost btn-sm" onclick="hr2LeaveTypeForm(\''+t.id+'\')">'+hrT('تعديل','Edit')+'</button> '
+          +'<button class="btn btn-ghost btn-sm" onclick="hr2ArchiveLeaveType(\''+t.id+'\')">'+hrT('أرشفة','Archive')+'</button></div>':'')
+        +'</div>';}).join('')+'</div>';
+  html+='<div class="card"><div class="section-title">⚖️ '+hrT('أرصدة الإجازات','Leave balances')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">'
+    +hrField('hr2-lv-person',hrT('الشخص','Person'),'<select class="fc" onchange="hr2SetFilter(\'leavePerson\',this.value)">'
+      +hrOptions(people,_hr2State.leavePerson,function(p){return p.name;})+'</select>')
+    +hrField('hr2-lv-year',hrT('السنة','Year'),'<input class="fc" type="number" value="'+_hr2State.leaveYear
+      +'" onchange="hr2SetFilter(\'leaveYear\',this.value)">')
+    +'</div>'
+    +(_hr2State.leavePerson?hr2BalancesTable(_hr2State.leavePerson,_hr2State.leaveYear,canEdit)
+      :hrEmpty(hrT('لا أشخاص نشطين بعد.','No active people yet.')))
+    +'</div>';
+  return html;
+}
+
+// ── Requests: conflicts, flow, actions ──
+function hr2TrainerSessions(person,from,to){
+  if(!person) return [];
+  var trainer=person.trainerId?hrById((typeof DB!=='undefined'?DB.trainers:[]),person.trainerId):null;
+  var names=[person.name]; if(trainer) names.push(trainer.name);
+  return ((typeof DB!=='undefined'&&DB.sessions)||[]).filter(function(s){
+    return s.startDate>=from&&s.startDate<=to&&names.includes(s.trainer);
+  });
+}
+function hr2RequestWarnings(req){
+  var warnings=[];
+  var person=hrPerson(req.personId); if(!person) return warnings;
+  if(req.kind==='leave'){
+    var sessions=hr2TrainerSessions(person,req.startDate,req.endDate);
+    if(sessions.length) warnings.push(hrT('لدى المدرب '+sessions.length+' جلسة تدريبية في الفترة: ',
+      'Trainer has '+sessions.length+' session(s) in period: ')
+      +sessions.slice(0,5).map(function(s){return s.startDate+' '+(s.course||'');}).join('، '));
+    if(person.departmentId){
+      var overlap=hr2Requests().filter(function(r){
+        return r.id!==req.id&&r.kind==='leave'&&r.status==='approved'
+          &&r.startDate<=req.endDate&&r.endDate>=req.startDate
+          &&(function(){var p=hrPerson(r.personId);return p&&p.departmentId===person.departmentId&&p.id!==person.id;})();
+      });
+      if(overlap.length) warnings.push(hrT('إجازات معتمدة متداخلة في نفس القسم: ',
+        'Overlapping approved leave in same department: ')
+        +overlap.map(function(r){return hrPersonName(r.personId);}).join('، '));
+    }
+  }
+  return warnings;
+}
+function hr2InitialStatus(person){
+  var me=hr2MyPerson();
+  if(person&&person.managerId&&person.managerId!==person.id&&(!me||me.id!==person.managerId))
+    return 'pending_manager';
+  return 'pending_hr';
+}
+function hr2CanApprove(req){
+  if(typeof CU==='undefined'||!CU) return false;
+  if(req.status==='pending_manager'){
+    var me=hr2MyPerson();
+    return CU.dept==='ops'||hrCan('hr-requests','approve')||(me&&me.id===req.managerId);
+  }
+  if(req.status==='pending_hr') return CU.dept==='ops'||hrCan('hr-requests','approve');
+  return false;
+}
+function hr2ApplyApproved(req){
+  var person=hrPerson(req.personId);
+  if(req.kind==='leave'){
+    hr2DatesBetween(req.startDate,req.endDate).forEach(function(d){
+      var type=hr2LeaveType(req.leaveTypeId);
+      if(!(type&&type.countCalendarDays)&&!hr2IsWorkday(person,d)) return;
+      hr2UpsertAttendance(req.personId,d,{status:'leave',checkIn:'',checkOut:'',
+        notes:hrT('إجازة معتمدة','Approved leave'),requestId:req.id},'leave_request');
+    });
+  } else if(req.kind==='correction'){
+    hr2UpsertAttendance(req.personId,req.startDate,{status:req.correctionStatus||'present',
+      checkIn:req.checkIn||'',checkOut:req.checkOut||'',
+      notes:hrT('تصحيح حضور معتمد','Approved correction'),requestId:req.id},'correction_request');
+  }
+  // permission / overtime / other: counted from the approved request itself.
+}
+function hr2RevertApprovedLeave(req){
+  hr2Attendance().filter(function(a){return a.requestId===req.id&&!a.archived;})
+    .forEach(function(a){ a.archived=true; hrTouch(a,false); });
+}
+function hr2ApproveRequest(id){
+  var req=hrById(hr2Requests(),id); if(!req||!hr2CanApprove(req)) return;
+  var warnings=hr2RequestWarnings(req);
+  if(warnings.length&&!confirm(hrT('تنبيهات قبل الاعتماد:\n','Warnings before approval:\n')
+      +warnings.join('\n')+'\n'+hrT('المتابعة والاعتماد؟','Approve anyway?'))) return;
+  var me=hr2MyPerson();
+  req.history=req.history||[];
+  if(req.status==='pending_manager'){
+    req.status='pending_hr';
+    req.history.push({at:hrNow(),by:CU.name,action:'manager_approved'});
+    hrTouch(req,false);
+    hrPersist('approve','request',req.id,req.personId,
+      hrT('اعتماد مدير: ','Manager approved: ')+hrLabel(HR2_REQ_KIND,req.kind)+' '+hrPersonName(req.personId));
+  } else {
+    req.status='approved'; req.decidedAt=hrNow(); req.decidedBy=CU.name;
+    req.history.push({at:hrNow(),by:CU.name,action:'approved'});
+    hrTouch(req,false);
+    hr2ApplyApproved(req);
+    hrPersist('approve','request',req.id,req.personId,
+      hrT('اعتماد نهائي: ','Approved: ')+hrLabel(HR2_REQ_KIND,req.kind)+' '+hrPersonName(req.personId));
+  }
+  renderHR();
+}
+function hr2RejectRequest(id){
+  var req=hrById(hr2Requests(),id); if(!req||!hr2CanApprove(req)) return;
+  var reason=prompt(hrT('سبب الرفض:','Rejection reason:')); if(reason===null) return;
+  req.status='rejected'; req.decisionReason=reason; req.decidedAt=hrNow(); req.decidedBy=CU.name;
+  req.history=req.history||[]; req.history.push({at:hrNow(),by:CU.name,action:'rejected',reason:reason});
+  hrTouch(req,false);
+  hrPersist('reject','request',req.id,req.personId,
+    hrT('رفض: ','Rejected: ')+hrLabel(HR2_REQ_KIND,req.kind)+' '+hrPersonName(req.personId)+' — '+reason);
+  renderHR();
+}
+function hr2CancelRequest(id){
+  var req=hrById(hr2Requests(),id); if(!req) return;
+  var me=hr2MyPerson();
+  var mine=me&&me.id===req.personId;
+  if(!mine&&!hrCan('hr-requests','edit')&&CU.dept!=='ops'){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(req.status==='approved'&&req.startDate<=hrToday()){
+    alert(hrT('لا يمكن إلغاء طلب معتمد بدأ بالفعل','Cannot cancel an approved request that already started')); return;
+  }
+  if(!['pending_manager','pending_hr','approved'].includes(req.status)) return;
+  if(!confirm(hrT('إلغاء هذا الطلب؟','Cancel this request?'))) return;
+  var wasApproved=req.status==='approved';
+  req.status='cancelled';
+  req.history=req.history||[]; req.history.push({at:hrNow(),by:CU.name,action:'cancelled'});
+  hrTouch(req,false);
+  if(wasApproved&&req.kind==='leave') hr2RevertApprovedLeave(req);
+  hrPersist('cancel','request',req.id,req.personId,
+    hrT('إلغاء: ','Cancelled: ')+hrLabel(HR2_REQ_KIND,req.kind)+' '+hrPersonName(req.personId));
+  renderHR();
+}
+
+// ── Request creation ──
+function hr2RequestForm(kind,personId){
+  hr2EnsureLeaveTypes();
+  var me=hr2MyPerson();
+  var canForOthers=hrCan('hr-requests','add')||hrCan('hr-requests','edit')||CU.dept==='ops';
+  var people=canForOthers?hrPeople().filter(function(p){return p.status==='active';})
+    :(me?[me]:[]);
+  if(!people.length){ alert(hrT('حسابك غير مرتبط بملف موظف في HR. اطلب من HR ربط حسابك أولًا.',
+    'Your account is not linked to an HR person record. Ask HR to link it first.')); return; }
+  var target=personId||(me?me.id:people[0].id);
+  var body=hrField('hr2-r-kind',hrT('نوع الطلب','Request kind'),
+      '<select class="fc" id="hr2-r-kind" onchange="hr2RequestForm(this.value,document.getElementById(\'hr2-r-person\').value)">'
+      +hrEnumOptions(HR2_REQ_KIND,kind)+'</select>')
+    +hrField('hr2-r-person',hrT('الشخص','Person'),hrSelect('hr2-r-person',
+      hrOptions(people,target,function(p){return p.name;})));
+  if(kind==='leave'){
+    var types=hr2LeaveTypes().filter(function(t){return t.status!=='archived';});
+    body+=hrField('hr2-r-leavetype',hrT('نوع الإجازة','Leave type'),hrSelect('hr2-r-leavetype',
+        types.map(function(t){return '<option value="'+t.id+'">'+hrEsc(hrT(t.name,t.nameEn||t.name))+'</option>';}).join('')))
+      +hrField('hr2-r-from',hrT('من تاريخ','From'),hrInput('hr2-r-from',hrToday(),'date'))
+      +hrField('hr2-r-to',hrT('إلى تاريخ','To'),hrInput('hr2-r-to',hrToday(),'date'))
+      +hrField('hr2-r-attach',hrT('مرجع مرفق (إن لزم)','Attachment reference'),hrInput('hr2-r-attach',''));
+  } else if(kind==='permission'){
+    body+=hrField('hr2-r-from',hrT('التاريخ','Date'),hrInput('hr2-r-from',hrToday(),'date'))
+      +hrField('hr2-r-permtype',hrT('نوع الإذن','Permission type'),hrSelect('hr2-r-permtype',hrEnumOptions(
+        {late_arrival:['تأخر عن الدوام','Late arrival'],early_leave:['انصراف مبكر','Early leave'],exit:['خروج أثناء الدوام','Exit during work']},'late_arrival')))
+      +hrField('hr2-r-hours',hrT('عدد الساعات','Hours'),hrInput('hr2-r-hours','1','number','min="0" step="0.5"'));
+  } else if(kind==='correction'){
+    body+=hrField('hr2-r-from',hrT('تاريخ الحضور','Attendance date'),hrInput('hr2-r-from',hrToday(),'date'))
+      +hrField('hr2-r-cstatus',hrT('الحالة الصحيحة','Correct status'),hrSelect('hr2-r-cstatus',hrEnumOptions(HR2_ATT_STATUS,'present')))
+      +hrField('hr2-r-in',hrT('وقت الحضور الصحيح','Correct check-in'),hrInput('hr2-r-in','','time'))
+      +hrField('hr2-r-out',hrT('وقت الانصراف الصحيح','Correct check-out'),hrInput('hr2-r-out','','time'));
+  } else if(kind==='overtime'){
+    body+=hrField('hr2-r-from',hrT('التاريخ','Date'),hrInput('hr2-r-from',hrToday(),'date'))
+      +hrField('hr2-r-hours',hrT('ساعات إضافية','Overtime hours'),hrInput('hr2-r-hours','1','number','min="0" step="0.5"'));
+  } else {
+    body+=hrField('hr2-r-from',hrT('التاريخ','Date'),hrInput('hr2-r-from',hrToday(),'date'))
+      +hrField('hr2-r-subtype',hrT('موضوع الطلب','Subject'),hrSelect('hr2-r-subtype',hrEnumOptions(
+        {letter:['خطاب تعريف','Employment letter'],data_update:['تحديث بيانات','Data update'],mission:['مهمة عمل','Work mission'],other:['أخرى','Other']},'letter')));
+  }
+  body+=hrField('hr2-r-reason',hrT('السبب / التفاصيل','Reason / details'),hrInput('hr2-r-reason',''),true);
+  hrOpenForm(hrT('طلب جديد','New request')+' — '+hrLabel(HR2_REQ_KIND,kind),body,
+    "hr2SaveRequest('"+kind+"')",hrT('إرسال الطلب','Submit request'));
+}
+function hr2SaveRequest(kind){
+  var personId=hrVal('hr2-r-person'), person=hrPerson(personId);
+  if(!person){ alert(hrT('اختر الشخص','Pick a person')); return; }
+  var me=hr2MyPerson();
+  var canForOthers=hrCan('hr-requests','add')||hrCan('hr-requests','edit')||CU.dept==='ops';
+  if(!canForOthers&&(!me||me.id!==personId)){ alert(hrT('يمكنك إنشاء طلبات لنفسك فقط','You can only create requests for yourself')); return; }
+  var from=hrVal('hr2-r-from'), to=kind==='leave'?hrVal('hr2-r-to'):from;
+  if(!from||!to||to<from){ alert(hrT('تحقق من التواريخ','Check the dates')); return; }
+  var req={id:hrId('hrr'),kind:kind,personId:personId,managerId:person.managerId||'',
+    startDate:from,endDate:to,reason:hrVal('hr2-r-reason'),status:hr2InitialStatus(person),
+    history:[{at:hrNow(),by:CU.name,action:'created'}]};
+  if(kind==='leave'){
+    var type=hr2LeaveType(hrVal('hr2-r-leavetype'));
+    if(!type){ alert(hrT('اختر نوع الإجازة','Pick leave type')); return; }
+    req.leaveTypeId=type.id; req.attachmentRef=hrVal('hr2-r-attach');
+    if(type.requiresAttachment&&!req.attachmentRef){
+      alert(hrT('هذا النوع يتطلب مرجع مرفق','This type requires an attachment reference')); return; }
+    req.daysCount=hr2LeaveDays(person,type,from,to);
+    if(req.daysCount<=0){ alert(hrT('الفترة لا تحتوي أيام عمل','Period contains no workdays')); return; }
+    var overlap=hr2Requests().some(function(r){
+      return r.kind==='leave'&&r.personId===personId
+        &&['pending_manager','pending_hr','approved'].includes(r.status)
+        &&r.startDate<=to&&r.endDate>=from;
+    });
+    if(overlap){ alert(hrT('لديك طلب إجازة متداخل مع هذه الفترة','You already have an overlapping leave request')); return; }
+    var bal=hr2Balance(personId,type.id,+from.slice(0,4));
+    req.balanceBefore=bal.remaining; req.balanceAfter=bal.remaining-req.daysCount;
+    if(req.balanceAfter<0&&!confirm(hrT('الرصيد المتبقي '+bal.remaining+' يوم والطلب '+req.daysCount
+        +' يوم. إرسال الطلب رغم تجاوز الرصيد؟',
+        'Remaining balance is '+bal.remaining+'d, request is '+req.daysCount+'d. Submit anyway?'))) return;
+  }
+  if(kind==='permission'){ req.permissionType=hrVal('hr2-r-permtype'); req.hours=+hrVal('hr2-r-hours')||0;
+    if(req.hours<=0){ alert(hrT('أدخل عدد الساعات','Enter hours')); return; } }
+  if(kind==='overtime'){ req.hours=+hrVal('hr2-r-hours')||0;
+    if(req.hours<=0){ alert(hrT('أدخل عدد الساعات','Enter hours')); return; } }
+  if(kind==='correction'){ req.correctionStatus=hrVal('hr2-r-cstatus');
+    req.checkIn=hrVal('hr2-r-in'); req.checkOut=hrVal('hr2-r-out'); }
+  if(kind==='other'){ req.subType=hrVal('hr2-r-subtype'); }
+  hrTouch(req,true); hr2Requests().push(req);
+  hrPersist('create','request',req.id,personId,
+    hrT('طلب جديد: ','New request: ')+hrLabel(HR2_REQ_KIND,kind)+' '+person.name);
+  hrCloseForm(); renderHR();
+}
+function hr2RequestRow(req,showActions){
+  var warnings=hr2RequestWarnings(req);
+  var detail=req.kind==='leave'
+    ?(hr2LeaveType(req.leaveTypeId)?hrT(hr2LeaveType(req.leaveTypeId).name,hr2LeaveType(req.leaveTypeId).nameEn||''):'')
+      +' · '+(+req.daysCount||0)+' '+hrT('يوم','days')
+      +(req.balanceBefore!==undefined?' · '+hrT('الرصيد قبل/بعد: ','balance before/after: ')
+        +req.balanceBefore+' → '+req.balanceAfter:'')
+    :(req.hours?req.hours+' '+hrT('ساعة','h'):'');
+  return '<div style="padding:9px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    +'<div><b style="color:#F5F7FA">'+hrEsc(hrLabel(HR2_REQ_KIND,req.kind))+'</b> · '+hrEsc(hrPersonName(req.personId))
+    +' <span style="color:#6A85A5;font-size:12px">'+hrEsc(req.startDate)+(req.endDate&&req.endDate!==req.startDate?' ← '+hrEsc(req.endDate):'')
+    +(detail?' · '+hrEsc(detail):'')+'</span></div>'
+    +'<span class="pill" style="background:rgba(201,168,76,.15);color:#C9A84C">'+hrEsc(hrLabel(HR2_REQ_STATUS,req.status))+'</span></div>'
+    +(req.reason?'<div style="color:#C7D3E4;font-size:12px;margin-top:3px">'+hrEsc(req.reason)+'</div>':'')
+    +(req.decisionReason?'<div style="color:#E74C3C;font-size:12px">'+hrT('سبب الرفض: ','Rejection: ')+hrEsc(req.decisionReason)+'</div>':'')
+    +warnings.map(function(w){return '<div style="color:#E67E22;font-size:12px">⚠️ '+hrEsc(w)+'</div>';}).join('')
+    +(showActions?'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+      +(hr2CanApprove(req)?'<button class="btn btn-teal btn-sm" onclick="hr2ApproveRequest(\''+req.id+'\')">✔ '+hrT('اعتماد','Approve')+'</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="hr2RejectRequest(\''+req.id+'\')">✕ '+hrT('رفض','Reject')+'</button>':'')
+      +(['pending_manager','pending_hr','approved'].includes(req.status)
+        ?'<button class="btn btn-ghost btn-sm" onclick="hr2CancelRequest(\''+req.id+'\')">'+hrT('إلغاء الطلب','Cancel request')+'</button>':'')
+      +'</div>':'')
+    +'</div>';
+}
+function hr2PendingForMe(){
+  return hr2Requests().filter(function(r){return hr2CanApprove(r);});
+}
+function hr2RenderRequests(){
+  hr2EnsureLeaveTypes();
+  var scopedIds=hr2ScopedPeople('hr-requests').map(function(p){return p.id;});
+  var me=hr2MyPerson();
+  var inbox=hr2PendingForMe();
+  var html='<div class="card"><div class="section-title">✅ '+hrT('اعتمادات بانتظاري','Awaiting my approval')
+    +' ('+inbox.length+')</div>'
+    +(inbox.length?inbox.map(function(r){return hr2RequestRow(r,true);}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا طلبات بانتظار اعتمادك.','Nothing awaiting your approval.')+'</div>')
+    +'</div>';
+  var list=hr2Requests().filter(function(r){
+    if(!scopedIds.includes(r.personId)&&!(me&&r.personId===me.id)) return false;
+    if(_hr2State.reqStatus&&r.status!==_hr2State.reqStatus) return false;
+    if(_hr2State.reqKind&&r.kind!==_hr2State.reqKind) return false;
+    return true;
+  }).sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  html+='<div class="card"><div class="section-title">📝 '+hrT('الطلبات','Requests')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +Object.keys(HR2_REQ_KIND).map(function(k){
+      return '<button class="btn btn-ghost btn-sm" onclick="hr2RequestForm(\''+k+'\',\'\')">+ '+hrEsc(hrLabel(HR2_REQ_KIND,k))+'</button>';}).join('')
+    +'</div><div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +hrField('hr2-rq-kind',hrT('النوع','Kind'),'<select class="fc" onchange="hr2SetFilter(\'reqKind\',this.value)">'
+      +'<option value="">'+hrT('كل الأنواع','All kinds')+'</option>'+hrEnumOptions(HR2_REQ_KIND,_hr2State.reqKind)+'</select>')
+    +hrField('hr2-rq-status',hrT('الحالة','Status'),'<select class="fc" onchange="hr2SetFilter(\'reqStatus\',this.value)">'
+      +'<option value="">'+hrT('كل الحالات','All statuses')+'</option>'+hrEnumOptions(HR2_REQ_STATUS,_hr2State.reqStatus)+'</select>')
+    +'</div>'
+    +(list.length?list.slice(0,200).map(function(r){return hr2RequestRow(r,true);}).join('')
+      :hrEmpty(hrT('لا طلبات مطابقة.','No matching requests.')))
+    +'</div>';
+  return html;
+}
+
+// ── Self-service ──
+function hr2RenderSelf(){
+  hr2EnsureLeaveTypes();
+  var me=hr2MyPerson();
+  if(!me) return hrEmpty(hrT('حسابك غير مرتبط بملف موظف في قسم HR بعد. اطلب من HR ربط حساب المستخدم بملفك من تبويب «الموظفون والمتعاونون»، وبعدها ستظهر هنا أرصدتك وطلباتك وحضورك.',
+    'Your account is not linked to an HR person record yet. Ask HR to link your user account from the People tab; then your balances, requests and attendance will appear here.'));
+  var month=hrToday().slice(0,7), year=new Date().getFullYear();
+  var myReqs=hr2Requests().filter(function(r){return r.personId===me.id;})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var sum=hr2MonthSummary(me.id,month);
+  var myDocs=hrDocs().filter(function(d){return d.personId===me.id&&d.status!=='archived';})
+    .map(function(d){return {d:d,days:hrDaysUntil(d.expiryDate)};})
+    .filter(function(x){return x.days!==null&&x.days<=90;})
+    .sort(function(a,b){return a.days-b.days;});
+  var html='<div class="kpi-grid">'
+    +hrKpi(hrT('حضوري هذا الشهر','My attendance this month'),sum.present+sum.remote,'#1A8A5A')
+    +hrKpi(hrT('تأخير هذا الشهر','Late this month'),sum.late,'#E67E22',sum.lateMinutes+' '+hrT('دقيقة','min'))
+    +hrKpi(hrT('إجازة هذا الشهر','Leave this month'),sum.leave,'#C9A84C')
+    +hrKpi(hrT('ساعات إضافية معتمدة','Approved overtime'),sum.overtimeHours,'#1A8A5A',hrT('ساعة','hours'))
+    +'</div>';
+  html+='<div class="card"><div class="section-title">⚖️ '+hrT('أرصدة إجازاتي','My leave balances')+' '+year+'</div>'
+    +hr2BalancesTable(me.id,year,false)+'</div>';
+  html+='<div class="card"><div class="section-title">📝 '+hrT('طلباتي','My requests')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    +Object.keys(HR2_REQ_KIND).map(function(k){
+      return '<button class="btn btn-ghost btn-sm" onclick="hr2RequestForm(\''+k+'\',\''+me.id+'\')">+ '+hrEsc(hrLabel(HR2_REQ_KIND,k))+'</button>';}).join('')
+    +'</div>'
+    +(myReqs.length?myReqs.slice(0,50).map(function(r){return hr2RequestRow(r,true);}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا طلبات بعد.','No requests yet.')+'</div>')
+    +'</div>';
+  var myAtt=hr2Attendance().filter(function(a){return a.personId===me.id&&!a.archived
+    &&(a.date||'').slice(0,7)===month;}).sort(function(a,b){return b.date.localeCompare(a.date);});
+  html+='<div class="card"><div class="section-title">🕘 '+hrT('حضوري هذا الشهر','My attendance this month')+'</div>'
+    +(myAtt.length?'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('التاريخ','Date')+'</th><th>'+hrT('الحالة','Status')
+      +'</th><th>'+hrT('حضور','In')+'</th><th>'+hrT('انصراف','Out')+'</th><th>'+hrT('تأخير (د)','Late (m)')+'</th></tr></thead><tbody>'
+      +myAtt.map(function(a){return '<tr><td>'+hrEsc(a.date)+'</td><td>'+hrEsc(hrLabel(HR2_ATT_STATUS,a.status))
+        +'</td><td dir="ltr">'+hrEsc(a.checkIn||'—')+'</td><td dir="ltr">'+hrEsc(a.checkOut||'—')+'</td><td>'
+        +(+a.lateMinutes||0)+'</td></tr>';}).join('')+'</tbody></table></div>'
+      :'<div style="color:#6A85A5">'+hrT('لا سجلات حضور هذا الشهر.','No attendance records this month.')+'</div>')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🗂️ '+hrT('مستنداتي القريبة من الانتهاء','My expiring documents')+'</div>'
+    +(myDocs.length?myDocs.map(function(x){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<span>'+hrEsc(x.d.title||hrLabel(HR_DOC_TYPES,x.d.type))+'</span>'+hrExpiryBadge(x.d.expiryDate)+'</div>';}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا مستندات تنتهي خلال 90 يومًا.','No documents expiring within 90 days.')+'</div>')
+    +'</div>';
+  var team=hr2TeamIds(me.id);
+  if(team.length){
+    var inbox=hr2PendingForMe();
+    var teamToday=hr2Attendance().filter(function(a){return a.date===hrToday()&&!a.archived&&team.includes(a.personId);});
+    html+='<div class="card"><div class="section-title">👥 '+hrT('فريقي','My team')+'</div>'
+      +'<div style="color:#C7D3E4;font-size:13px;margin-bottom:8px">'
+      +hrT('طلبات بانتظار اعتمادي: ','Awaiting my approval: ')+inbox.length+' · '
+      +hrT('حضور الفريق اليوم: ','Team attendance today: ')+teamToday.length+'/'+team.length+'</div>'
+      +(inbox.length?inbox.map(function(r){return hr2RequestRow(r,true);}).join(''):'')
+      +'</div>';
+  }
+  return html;
+}
+
+// ── Dashboard counters (notifications via dashboard + approvals inbox) ──
+function hr2DashboardKpis(){
+  var today=hrToday();
+  var recs=hr2Attendance().filter(function(a){return a.date===today&&!a.archived;});
+  var pending=hr2Requests().filter(function(r){
+    return r.status==='pending_manager'||r.status==='pending_hr';}).length;
+  return hrKpi(hrT('حاضر اليوم','Present today'),
+      recs.filter(function(a){return a.status==='present'||a.status==='remote';}).length,'#1A8A5A')
+    +hrKpi(hrT('متأخر اليوم','Late today'),recs.filter(function(a){return a.status==='late';}).length,'#E67E22')
+    +hrKpi(hrT('في إجازة اليوم','On leave today'),recs.filter(function(a){return a.status==='leave';}).length,'#C9A84C')
+    +hrKpi(hrT('طلبات بانتظار الاعتماد','Pending approvals'),pending,pending?'#E67E22':'#1A8A5A');
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR Batch 2 add-on: Excel import of employees & leave balances.
+//  Preview-first: nothing is created until the user confirms, and any
+//  unchecked row is excluded entirely. No employee data lives in code;
+//  the file is parsed in the browser with SheetJS (already in the app).
+//  Permission: hr-people add+edit (ops always). Idempotent re-import.
+// ════════════════════════════════════════════════════════════════════
+var _hr2ImportRows=[];
+function hr2ImportCan(){
+  return (typeof CU!=='undefined'&&CU&&CU.dept==='ops')
+    || (hrCan('hr-people','add')&&hrCan('hr-people','edit'));
+}
+function hr2ImportCard(){
+  if(!hr2ImportCan()) return '';
+  return '<div class="card"><div class="section-title">📥 '
+    +hrT('استيراد الموظفين وأرصدة الإجازات من Excel','Import employees & leave balances from Excel')+'</div>'
+    +'<div style="color:#6A85A5;font-size:12px;margin-bottom:10px">'
+    +hrT('ارفع ملف القالب (.xlsx/.csv). ستظهر معاينة بكل صف مع إمكانية إلغاء تحديد أي شخص لاستبعاده تمامًا قبل التأكيد. إعادة استيراد نفس الملف تحدّث ولا تكرر.',
+      'Upload the template (.xlsx/.csv). A preview lists every row; uncheck anyone to exclude them entirely before confirming. Re-importing the same file updates instead of duplicating.')+'</div>'
+    +'<input type="file" accept=".xlsx,.xls,.csv" onchange="hr2ImportFile(this)">'
+    +'</div>';
+}
+function hr2NormHeader(h){ return String(h==null?'':h).trim().toLowerCase().replace(/\s+/g,' '); }
+function hr2ImportDate(v){
+  if(v===null||v===undefined||v==='') return '';
+  if(v instanceof Date&&!isNaN(v)) return v.toISOString().slice(0,10);
+  if(typeof v==='number'&&v>20000&&v<80000){ // Excel serial
+    var d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);
+    return d.toISOString().slice(0,10);
+  }
+  var s=String(v).trim();
+  var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) return m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); // dd/mm/yyyy
+  if(m) return m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+  var d2=new Date(s);
+  return isNaN(d2)?'':d2.toISOString().slice(0,10);
+}
+function hr2ImportNum(v){
+  if(v===null||v===undefined||v==='') return null;
+  var n=parseFloat(String(v).replace(/,/g,''));
+  return isNaN(n)?null:n;
+}
+var HR2_IMPORT_FIELDS={
+  'no.':'no','no':'no','file no':'fileNo','iqama no':'iqama','name':'name','department':'department',
+  'position':'position','nationality':'nationality','joining date':'joiningDate',
+  'total service days':'serviceDays','under probation':'probation','contract duration':'contractDuration',
+  'contract start date':'contractStart','contract end date':'contractEnd',
+  'contract renew status':'renewStatus','entiled leave':'entitledLeave','entitled leave':'entitledLeave',
+  'last vacation start date':'vacationStart','last vacation end date':'vacationEnd',
+  'leave method':'leaveMethod','paid days':'paidDays','unpaid days':'unpaidDays',
+  'total leave days':'totalLeaveDays','unpaid leave used days':'unpaidUsed',
+  'paid leave used':'paidUsed','other leave used':'otherUsed','leave balance':'leaveBalance',
+  'balance till date':'balanceTillDate'
+};
+function hr2FindExistingPerson(row){
+  var name=String(row.name||'').trim().toLowerCase();
+  return hrPeople().find(function(p){
+    if(row.iqama&&p.idNumber&&String(p.idNumber)===String(row.iqama)) return true;
+    if(row.fileNo&&p.employeeNo&&String(p.employeeNo)===String(row.fileNo)) return true;
+    return name&&String(p.name||'').trim().toLowerCase()===name;
+  })||null;
+}
+function hr2ParseImportRows(aoa){
+  if(!aoa||!aoa.length) return {rows:[],error:'empty'};
+  var headerIdx=-1,colMap={};
+  for(var i=0;i<Math.min(aoa.length,10);i++){
+    var map={},hits=0;
+    (aoa[i]||[]).forEach(function(h,c){
+      var f=HR2_IMPORT_FIELDS[hr2NormHeader(h)];
+      if(f){ map[f]=c; hits++; }
+    });
+    if(hits>=5&&map.name!==undefined){ headerIdx=i; colMap=map; break; }
+  }
+  if(headerIdx<0) return {rows:[],error:'headers_not_found'};
+  var rows=[],seen={};
+  for(var r=headerIdx+1;r<aoa.length;r++){
+    var raw=aoa[r]||[];
+    var get=function(f){ return colMap[f]!==undefined?raw[colMap[f]]:''; };
+    var name=String(get('name')||'').trim();
+    if(!name&&!get('fileNo')&&!get('iqama')) continue; // blank line
+    var row={
+      no:get('no'),fileNo:String(get('fileNo')||'').trim(),iqama:String(get('iqama')||'').trim(),
+      name:name,department:String(get('department')||'').trim(),position:String(get('position')||'').trim(),
+      nationality:String(get('nationality')||'').trim(),joiningDate:hr2ImportDate(get('joiningDate')),
+      serviceDays:hr2ImportNum(get('serviceDays')),probation:String(get('probation')||'').trim(),
+      contractDuration:String(get('contractDuration')||'').trim(),
+      contractStart:hr2ImportDate(get('contractStart')),contractEnd:hr2ImportDate(get('contractEnd')),
+      renewStatus:String(get('renewStatus')||'').trim(),entitledLeave:hr2ImportNum(get('entitledLeave')),
+      vacationStart:hr2ImportDate(get('vacationStart')),vacationEnd:hr2ImportDate(get('vacationEnd')),
+      leaveMethod:String(get('leaveMethod')||'').trim(),paidDays:hr2ImportNum(get('paidDays')),
+      unpaidDays:hr2ImportNum(get('unpaidDays')),totalLeaveDays:hr2ImportNum(get('totalLeaveDays')),
+      unpaidUsed:hr2ImportNum(get('unpaidUsed')),paidUsed:hr2ImportNum(get('paidUsed')),
+      otherUsed:hr2ImportNum(get('otherUsed')),leaveBalance:hr2ImportNum(get('leaveBalance')),
+      balanceTillDate:hr2ImportDate(get('balanceTillDate')),errors:[]
+    };
+    if(!row.name) row.errors.push(hrT('الاسم مفقود','Missing name'));
+    if(row.contractStart&&row.contractEnd&&row.contractEnd<row.contractStart)
+      row.errors.push(hrT('نهاية العقد قبل بدايته','Contract end before start'));
+    if(row.vacationStart&&row.vacationEnd&&row.vacationEnd<row.vacationStart)
+      row.errors.push(hrT('نهاية الإجازة قبل بدايتها','Vacation end before start'));
+    var dupKey=row.iqama||row.fileNo;
+    if(dupKey){
+      if(seen[dupKey]) row.errors.push(hrT('مكرر داخل الملف','Duplicate inside file'));
+      seen[dupKey]=true;
+    }
+    var existing=row.name?hr2FindExistingPerson(row):null;
+    row.existingId=existing?existing.id:'';
+    row.action=row.errors.length?'error':(existing?'update':'create');
+    rows.push(row);
+  }
+  return {rows:rows,error:''};
+}
+function hr2ImportFile(input){
+  if(!hr2ImportCan()){ alert(hrT('ليس لديك صلاحية الاستيراد','No import permission')); return; }
+  var file=input.files&&input.files[0]; if(!file) return;
+  if(typeof XLSX==='undefined'){ alert(hrT('مكتبة Excel غير محملة بعد، حدّث الصفحة','Excel library not loaded yet, refresh')); return; }
+  var reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      var wb=XLSX.read(ev.target.result,{type:'array',cellDates:true});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      var parsed=hr2ParseImportRows(aoa);
+      if(parsed.error||!parsed.rows.length){
+        alert(hrT('لم يتم التعرف على أعمدة القالب في الملف','Template columns not recognised in file')); return;
+      }
+      _hr2ImportRows=parsed.rows;
+      hr2ImportPreview();
+    }catch(e){ alert(hrT('خطأ في قراءة الملف: ','Error reading file: ')+e.message); }
+    input.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+function hr2ImportPreview(){
+  hrCloseForm();
+  var ov=document.createElement('div');
+  ov.id='hrOverlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99990;overflow-y:auto;padding:18px';
+  var rowsHtml=_hr2ImportRows.map(function(row,i){
+    var badge=row.action==='error'
+      ?'<span class="pill" style="background:rgba(231,76,60,.15);color:#E74C3C">'+hrT('خطأ','Error')+'</span>'
+      :(row.action==='update'
+        ?'<span class="pill" style="background:rgba(201,168,76,.15);color:#C9A84C">'+hrT('تحديث موجود','Update existing')+'</span>'
+        :'<span class="pill" style="background:rgba(26,138,90,.15);color:#1A8A5A">'+hrT('جديد','New')+'</span>');
+    return '<tr><td><input type="checkbox" class="hr2-imp-check" data-idx="'+i+'"'
+      +(row.action==='error'?' disabled':' checked')+'></td>'
+      +'<td>'+hrEsc(row.name)+'<div style="color:#6A85A5;font-size:11px" dir="ltr">'+hrEsc(hrMask(row.iqama))
+      +(row.fileNo?' · #'+hrEsc(row.fileNo):'')+'</div></td>'
+      +'<td>'+hrEsc(row.department||'—')+'<div style="color:#6A85A5;font-size:11px">'+hrEsc(row.position||'')+'</div></td>'
+      +'<td>'+hrEsc(row.contractStart||'—')+' ← '+hrEsc(row.contractEnd||'—')+'</td>'
+      +'<td>'+(row.entitledLeave===null?'—':row.entitledLeave)+'</td>'
+      +'<td>'+(row.leaveBalance===null?'—':row.leaveBalance)+'</td>'
+      +'<td>'+badge+(row.errors.length?'<div style="color:#E74C3C;font-size:11px">'+hrEsc(row.errors.join('، '))+'</div>':'')+'</td></tr>';
+  }).join('');
+  ov.innerHTML='<div style="background:#0B1E3D;border:1px solid #1A2E4A;border-radius:16px;max-width:1120px;margin:0 auto;padding:22px">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
+    +'<div style="color:#F5F7FA;font-size:16px;font-weight:800">📥 '+hrT('معاينة الاستيراد','Import preview')
+    +' ('+_hr2ImportRows.length+')</div>'
+    +'<button class="btn btn-ghost btn-sm" onclick="hrCloseForm()">✕</button></div>'
+    +'<div style="color:#E67E22;font-size:12px;margin-bottom:10px">⚠️ '
+    +hrT('ألغِ تحديد أي شخص لا تريد إضافته نهائيًا — الصف غير المحدد لن ينشئ أي بيانات.',
+      'Uncheck anyone who must not be added at all — an unchecked row creates nothing.')+'</div>'
+    +'<div class="tbl-wrap" style="max-height:55vh;overflow:auto"><table><thead><tr><th></th><th>'
+    +hrT('الاسم / الهوية','Name / ID')+'</th><th>'+hrT('القسم / الوظيفة','Dept / Position')+'</th><th>'
+    +hrT('العقد','Contract')+'</th><th>'+hrT('الاستحقاق','Entitled')+'</th><th>'+hrT('الرصيد','Balance')
+    +'</th><th>'+hrT('الحالة','Status')+'</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">'
+    +'<button class="btn btn-ghost" onclick="hrCloseForm()">'+hrT('إلغاء','Cancel')+'</button>'
+    +'<button class="btn btn-teal" onclick="hr2ConfirmImport()">✔ '+hrT('تأكيد استيراد المحدد','Import selected')+'</button>'
+    +'</div></div>';
+  document.body.appendChild(ov);
+}
+function hr2FindOrCreateDept(name){
+  if(!name) return '';
+  var d=hrDepts().find(function(x){return String(x.name||'').trim().toLowerCase()===name.toLowerCase();});
+  if(d) return d.id;
+  d={id:hrId('hrd'),name:name,parentId:'',managerId:'',status:'active'};
+  hrTouch(d,true); hrDepts().push(d); return d.id;
+}
+function hr2FindOrCreateJob(title,departmentId){
+  if(!title) return '';
+  var j=hrJobs().find(function(x){return String(x.title||'').trim().toLowerCase()===title.toLowerCase();});
+  if(j) return j.id;
+  j={id:hrId('hrj'),title:title,departmentId:departmentId||'',grade:'',description:'',status:'active'};
+  hrTouch(j,true); hrJobs().push(j); return j.id;
+}
+// Data-level apply (testable): selectedIdx = row indexes to import.
+function hr2ApplyImport(rows,selectedIdx){
+  hr2EnsureLeaveTypes();
+  var counts={imported:0,updated:0,skipped:0,excluded:0,contracts:0,adjustments:0,historicalLeave:0};
+  rows.forEach(function(row,i){
+    if(!selectedIdx.includes(i)){ counts.excluded++; return; }
+    if(row.errors&&row.errors.length){ counts.skipped++; return; }
+    var deptId=hr2FindOrCreateDept(row.department);
+    var jobId=hr2FindOrCreateJob(row.position,deptId);
+    var person=row.existingId?hrPerson(row.existingId):hr2FindExistingPerson(row);
+    var isNew=!person;
+    if(isNew){ person={id:hrId('hrp'),type:'employee',status:'active',managerId:'',trainerId:'',userId:''}; hrPeople().push(person); }
+    Object.assign(person,{name:row.name,employeeNo:row.fileNo||person.employeeNo||'',
+      idType:'iqama',idNumber:row.iqama||person.idNumber||'',nationality:row.nationality||person.nationality||'',
+      hireDate:row.joiningDate||person.hireDate||'',departmentId:deptId||person.departmentId||'',
+      jobTitleId:jobId||person.jobTitleId||''});
+    if(row.entitledLeave!==null&&row.entitledLeave!==undefined)
+      person.annualLeaveEntitlement=row.entitledLeave;
+    var noteParts=[];
+    if(row.contractDuration) noteParts.push(hrT('مدة العقد: ','Contract duration: ')+row.contractDuration);
+    if(row.renewStatus) noteParts.push(hrT('حالة التجديد: ','Renew status: ')+row.renewStatus);
+    if(row.probation) noteParts.push(hrT('تحت التجربة: ','Under probation: ')+row.probation);
+    if(row.serviceDays!==null&&row.serviceDays!==undefined)
+      noteParts.push(hrT('أيام الخدمة عند الاستيراد: ','Service days at import: ')+row.serviceDays);
+    person.importNotes=noteParts.join(' · ');
+    hrTouch(person,isNew);
+    if(isNew) counts.imported++; else counts.updated++;
+    // contract (dedupe person+start+end)
+    if(row.contractStart||row.contractEnd){
+      var dupC=hrContracts().some(function(c){return c.personId===person.id
+        &&c.startDate===row.contractStart&&c.endDate===row.contractEnd;});
+      if(!dupC){
+        var contract={id:hrId('hrc'),personId:person.id,type:'fixed',
+          status:(row.contractEnd&&row.contractEnd<hrToday())?'expired':'active',
+          startDate:row.contractStart,endDate:row.contractEnd,probationEnd:'',
+          notes:noteParts.join(' · '),source:'excel_import'};
+        hrTouch(contract,true); hrContracts().push(contract); counts.contracts++;
+      }
+    }
+    // last vacation as approved historical leave (dedupe person+dates+source)
+    if(row.vacationStart&&row.vacationEnd){
+      var dupL=hr2Requests().some(function(r){return r.personId===person.id&&r.kind==='leave'
+        &&r.startDate===row.vacationStart&&r.endDate===row.vacationEnd&&r.source==='excel_import';});
+      if(!dupL){
+        var type=hr2LeaveType('lt_annual');
+        var hist={id:hrId('hrr'),kind:'leave',personId:person.id,managerId:person.managerId||'',
+          leaveTypeId:'lt_annual',startDate:row.vacationStart,endDate:row.vacationEnd,
+          daysCount:(row.totalLeaveDays!==null&&row.totalLeaveDays!==undefined)
+            ?row.totalLeaveDays:hr2LeaveDays(person,type,row.vacationStart,row.vacationEnd),
+          reason:hrT('إجازة تاريخية من استيراد Excel','Historical leave from Excel import')
+            +(row.leaveMethod?' · '+row.leaveMethod:''),
+          status:'approved',source:'excel_import',decidedAt:hrNow(),decidedBy:CU?CU.name:'',
+          history:[{at:hrNow(),by:CU?CU.name:'',action:'imported'}]};
+        hrTouch(hist,true); hr2Requests().push(hist);
+        hr2ApplyApproved(hist);
+        counts.historicalLeave++;
+      }
+    }
+    // opening balance: adjustment delta so remaining == Leave Balance as of date
+    if(row.leaveBalance!==null&&row.leaveBalance!==undefined){
+      var asOf=row.balanceTillDate||hrToday();
+      var year=+asOf.slice(0,4);
+      var already=hr2Adjustments().some(function(a){return a.personId===person.id
+        &&a.leaveTypeId==='lt_annual'&&a.source==='excel_import'
+        &&a.asOfDate===asOf&&+a.openingBalance===+row.leaveBalance;});
+      if(!already){
+        var bal=hr2Balance(person.id,'lt_annual',year);
+        var delta=Math.round((row.leaveBalance-bal.remaining)*10)/10;
+        var adj={id:hrId('hradj'),personId:person.id,leaveTypeId:'lt_annual',year:year,
+          days:delta,source:'excel_import',asOfDate:asOf,openingBalance:row.leaveBalance,
+          reason:hrT('رصيد افتتاحي من استيراد Excel: ','Opening balance from Excel import: ')
+            +row.leaveBalance+' '+hrT('يوم حتى ','days as of ')+asOf
+            +' · '+hrT('مستخدم مدفوع/غير مدفوع/أخرى: ','used paid/unpaid/other: ')
+            +(row.paidUsed||0)+'/'+(row.unpaidUsed||0)+'/'+(row.otherUsed||0)};
+        hrTouch(adj,true); hr2Adjustments().push(adj); counts.adjustments++;
+      }
+    }
+  });
+  hrPersist('import','excelImport','','',
+    hrT('استيراد Excel: ','Excel import: ')
+    +counts.imported+' '+hrT('جديد، ','new, ')+counts.updated+' '+hrT('محدّث، ','updated, ')
+    +counts.skipped+' '+hrT('متخطى، ','skipped, ')+counts.excluded+' '+hrT('مستبعد','excluded'));
+  return counts;
+}
+function hr2ConfirmImport(){
+  if(!hr2ImportCan()){ alert(hrT('ليس لديك صلاحية الاستيراد','No import permission')); return; }
+  var selected=Array.prototype.slice.call(document.querySelectorAll('.hr2-imp-check:checked'))
+    .map(function(c){return +c.getAttribute('data-idx');});
+  if(!selected.length){ alert(hrT('لم يتم تحديد أي صف','No rows selected')); return; }
+  var counts=hr2ApplyImport(_hr2ImportRows,selected);
+  _hr2ImportRows=[];
+  hrCloseForm();
+  alert(hrT('تم الاستيراد: ','Import done: ')+counts.imported+' '+hrT('جديد، ','new, ')
+    +counts.updated+' '+hrT('محدّث، ','updated, ')+counts.skipped+' '+hrT('متخطى، ','skipped, ')
+    +counts.excluded+' '+hrT('مستبعد','excluded'));
+  renderHR();
+}
 </script>
 </body>
 </html>
