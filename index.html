@@ -1780,6 +1780,7 @@ let DB = {
    hrContracts: ls('hrContracts',[]), hrDocuments: ls('hrDocuments',[]), hrAuditLog: ls('hrAuditLog',[]),
    hrSchedules: ls('hrSchedules',[]), hrAttendance: ls('hrAttendance',[]), hrLeaveTypes: ls('hrLeaveTypes',[]),
    hrLeaveAdjustments: ls('hrLeaveAdjustments',[]), hrRequests: ls('hrRequests',[]),
+   hrSalaryProfiles: ls('hrSalaryProfiles',[]), hrPayrollRuns: ls('hrPayrollRuns',[]), hrAdvances: ls('hrAdvances',[]), hrCommissionRules: ls('hrCommissionRules',[]), hrCommissions: ls('hrCommissions',[]), hrTrainerRates: ls('hrTrainerRates',[]), hrTrainerEarnings: ls('hrTrainerEarnings',[]), hrPayrollSettings: ls('hrPayrollSettings',[]),
    trainees: ls('trainees',[{id:'tn1',name:'سعد المطيري',company:'أرامكو',course:'OSHA 30 Hrs. General Industry',phone:'+966502222222',start:'2025-06-01',status:'نشط'},{id:'tn2',name:'نورة العتيبي',company:'سابك',course:'BLS – Saudi Heart Association',phone:'+966503333333',start:'2025-05-15',status:'خريج'},{id:'tn3',name:'محمد الغامدي',company:'NEOM',course:'Fire Watch Training (5 Cards + 1 Certificate)',phone:'+966504444444',start:'2025-06-10',status:'نشط'}]),
 };
 
@@ -1797,6 +1798,7 @@ function saveLocal(){
   ss('hrContracts',DB.hrContracts||[]); ss('hrDocuments',DB.hrDocuments||[]); ss('hrAuditLog',DB.hrAuditLog||[]);
   ss('hrSchedules',DB.hrSchedules||[]); ss('hrAttendance',DB.hrAttendance||[]); ss('hrLeaveTypes',DB.hrLeaveTypes||[]);
   ss('hrLeaveAdjustments',DB.hrLeaveAdjustments||[]); ss('hrRequests',DB.hrRequests||[]);
+  ss('hrSalaryProfiles',DB.hrSalaryProfiles||[]); ss('hrPayrollRuns',DB.hrPayrollRuns||[]); ss('hrAdvances',DB.hrAdvances||[]); ss('hrCommissionRules',DB.hrCommissionRules||[]); ss('hrCommissions',DB.hrCommissions||[]); ss('hrTrainerRates',DB.hrTrainerRates||[]); ss('hrTrainerEarnings',DB.hrTrainerEarnings||[]); ss('hrPayrollSettings',DB.hrPayrollSettings||[]);
 }
 
 // ── Gist sync ──
@@ -1963,6 +1965,14 @@ async function save(){
       hrLeaveTypes:    mergeArrays(DB.hrLeaveTypes||[], remote.hrLeaveTypes, []),
       hrLeaveAdjustments: mergeArrays(DB.hrLeaveAdjustments||[], remote.hrLeaveAdjustments, []),
       hrRequests:      mergeArrays(DB.hrRequests||[], remote.hrRequests, []),
+      hrSalaryProfiles: mergeArrays(DB.hrSalaryProfiles||[], remote.hrSalaryProfiles, []),
+      hrPayrollRuns: mergeArrays(DB.hrPayrollRuns||[], remote.hrPayrollRuns, []),
+      hrAdvances: mergeArrays(DB.hrAdvances||[], remote.hrAdvances, []),
+      hrCommissionRules: mergeArrays(DB.hrCommissionRules||[], remote.hrCommissionRules, []),
+      hrCommissions: mergeArrays(DB.hrCommissions||[], remote.hrCommissions, []),
+      hrTrainerRates: mergeArrays(DB.hrTrainerRates||[], remote.hrTrainerRates, []),
+      hrTrainerEarnings: mergeArrays(DB.hrTrainerEarnings||[], remote.hrTrainerEarnings, []),
+      hrPayrollSettings: mergeArrays(DB.hrPayrollSettings||[], remote.hrPayrollSettings, []),
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2352,7 +2362,7 @@ async function loadFromGist(){
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
     // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
-    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests'].forEach(function(k){
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings'].forEach(function(k){
       if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
     });
     if(data.sessionTraining){
@@ -2949,6 +2959,8 @@ function buildSidebar(){
       if(ch.page==='hr' && CU && CU.dept==='ops') return true; // HR Batch 1: ops admin always sees HR
       if(ch.key==='hr-self') return true; // HR Batch 2: self-service for every linked employee (own data only)
       if((ch.key==='hr-attendance'||ch.key==='hr-requests') && typeof hr2IsManager==='function' && hr2IsManager()) return true; // manager team view
+      if(['hr-payroll','hr-advances','hr-entitlements'].includes(ch.key))
+        return typeof hrCan==='function' && hrCan(ch.key,'view'); // HR Batch 3: explicit grant only
       // Check old page-level permission
       if(!CU.pages.includes(ch.page)) return false;
       // Check granular sub-page permission (if configured)
@@ -20571,6 +20583,7 @@ function collectBackupData(){
     hrContracts: DB.hrContracts || [], hrDocuments: DB.hrDocuments || [], hrAuditLog: DB.hrAuditLog || [],
     hrSchedules: DB.hrSchedules || [], hrAttendance: DB.hrAttendance || [], hrLeaveTypes: DB.hrLeaveTypes || [],
     hrLeaveAdjustments: DB.hrLeaveAdjustments || [], hrRequests: DB.hrRequests || [],
+    hrSalaryProfiles: DB.hrSalaryProfiles || [], hrPayrollRuns: DB.hrPayrollRuns || [], hrAdvances: DB.hrAdvances || [], hrCommissionRules: DB.hrCommissionRules || [], hrCommissions: DB.hrCommissions || [], hrTrainerRates: DB.hrTrainerRates || [], hrTrainerEarnings: DB.hrTrainerEarnings || [], hrPayrollSettings: DB.hrPayrollSettings || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
     backedUpBy: CU ? CU.name : 'System'
@@ -23164,11 +23177,14 @@ var TF_GUIDE_DATA = {
       {key:'hr-attendance',label:'الحضور والدوام',icon:'🕘',page:'hr'},
       {key:'hr-leave',label:'الإجازات والأرصدة',icon:'🌴',page:'hr'},
       {key:'hr-requests',label:'الطلبات والاعتمادات',icon:'📝',page:'hr'},
+      {key:'hr-payroll',label:'الرواتب ومسير الرواتب',icon:'💰',page:'hr'},
+      {key:'hr-advances',label:'السلف',icon:'🧾',page:'hr'},
+      {key:'hr-entitlements',label:'العمولات ومستحقات المدربين',icon:'🎯',page:'hr'},
       {key:'hr-self',label:'طلباتي',icon:'🙋',page:'hr'}
     ]});
   }
   if(typeof PERM_MAP!=='undefined'){
-    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-self','طلباتي (خدمة ذاتية)']]
+    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-payroll','الرواتب ومسير الرواتب'],['hr-advances','السلف'],['hr-entitlements','العمولات ومستحقات المدربين'],['hr-self','طلباتي (خدمة ذاتية)']]
       .forEach(function(p){ PERM_MAP[p[0]]={label:p[1],section:'الموارد البشرية'}; });
   }
   if(typeof ALL_PAGES!=='undefined' && !ALL_PAGES.some(function(p){return p.key==='hr';}))
@@ -23234,6 +23250,10 @@ function hrCan(childKey,action){
   if(childKey==='hr-self') return action==='view'||action==='add'||action==='edit';
   if(!(CU.pages||[]).includes('hr')) return false;
   var perms=(typeof getUserPerms==='function')?getUserPerms(CU.id):null;
+  // HR Batch 3: salary/payroll children need an EXPLICIT granular grant;
+  // a bare 'hr' page grant must never expose salaries or bank data.
+  if(['hr-payroll','hr-advances','hr-entitlements'].includes(childKey)
+     && !(perms && perms.pages && perms.pages.length)) return false;
   if(perms && perms.pages && perms.pages.length){
     if(!perms.pages.includes(childKey)) return false;
     var acts=(perms.actions||{})[childKey]||{};
@@ -23348,7 +23368,7 @@ function hrKpi(label,value,color,sub){
     +(sub?'<div class="kpi-change" style="color:#6A85A5">'+hrEsc(sub)+'</div>':'')+'</div>';
 }
 function hrTabFromChild(){
-  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-self':'self'};
+  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-payroll':'payroll','hr-advances':'advances','hr-entitlements':'entitlements','hr-self':'self'};
   return map[(typeof currentChildKey!=='undefined'?currentChildKey:'')] || _hrState.tab || 'dashboard';
 }
 function hrSetTab(tab){
@@ -23394,7 +23414,10 @@ function renderHR(){
     ['org','🏢',hrT('الأقسام والوظائف','Org & Jobs')],['contracts','📄',hrT('العقود','Contracts')],
     ['documents','🗂️',hrT('المستندات والاعتمادات','Documents')],
     ['attendance','🕘',hrT('الحضور والدوام','Attendance')],['leave','🌴',hrT('الإجازات والأرصدة','Leave & Balances')],
-    ['requests','📝',hrT('الطلبات والاعتمادات','Requests & Approvals')],['self','🙋',hrT('طلباتي','My Requests')]];
+    ['requests','📝',hrT('الطلبات والاعتمادات','Requests & Approvals')],
+    ['payroll','💰',hrT('الرواتب ومسير الرواتب','Payroll')],['advances','🧾',hrT('السلف','Advances')],
+    ['entitlements','🎯',hrT('العمولات ومستحقات المدربين','Commissions & Trainer Earnings')],
+    ['self','🙋',hrT('طلباتي','My Requests')]];
   var head='<div class="page-header"><div><div class="page-title">🧑‍💼 '+hrT('الموارد البشرية','Human Resources')+'</div>'
     +'<div class="page-sub">'+hrT('ملفات الأشخاص والأقسام والعقود والمستندات والانتهاءات','People, org, contracts, documents and expiries')+'</div></div></div>'
     +'<div class="tab-bar" style="flex-wrap:wrap">'+tabs.filter(function(tb){return hrCan('hr-'+tb[0],'view')||(typeof hr2CanViewTab==='function'&&hr2CanViewTab(tb[0]));}).map(function(tb){
@@ -23410,6 +23433,9 @@ function renderHR(){
   else if(tab==='attendance') body=hr2RenderAttendance();
   else if(tab==='leave') body=hr2RenderLeave();
   else if(tab==='requests') body=hr2RenderRequests();
+  else if(tab==='payroll') body=hr3RenderPayroll();
+  else if(tab==='advances') body=hr3RenderAdvances();
+  else if(tab==='entitlements') body=hr3RenderEntitlements();
   else if(tab==='self') body=hr2RenderSelf();
   pg.innerHTML=head+body;
 }
@@ -23427,6 +23453,7 @@ function hrRenderDashboard(){
     +hrKpi(hrT('انتهاءات خلال 30 يوم','Expiring in 30 days'),exp30.length,exp30.length?'#E67E22':'#1A8A5A')
     +hrKpi(hrT('مستندات ناقصة','Missing documents'),missing.reduce(function(a,x){return a+x.m.length;},0),missing.length?'#C9A84C':'#1A8A5A')
     +(typeof hr2DashboardKpis==='function'?hr2DashboardKpis():'')
+    +(typeof hr3DashboardKpis==='function'?hr3DashboardKpis():'')
     +'</div>';
   if(!people.length) html+=hrEmpty(hrT('لا توجد ملفات أشخاص بعد. ابدأ بإضافة أول موظف أو متعاون من تبويب «الموظفون والمتعاونون».',
     'No people yet. Add the first employee or collaborator from the People tab.'));
@@ -24704,6 +24731,7 @@ function hr2RenderSelf(){
         +'<span>'+hrEsc(x.d.title||hrLabel(HR_DOC_TYPES,x.d.type))+'</span>'+hrExpiryBadge(x.d.expiryDate)+'</div>';}).join('')
       :'<div style="color:#6A85A5">'+hrT('لا مستندات تنتهي خلال 90 يومًا.','No documents expiring within 90 days.')+'</div>')
     +'</div>';
+  if(typeof hr3SelfSection==='function') html+=hr3SelfSection(me);
   var team=hr2TeamIds(me.id);
   if(team.length){
     var inbox=hr2PendingForMe();
@@ -25015,6 +25043,1152 @@ function hr2ConfirmImport(){
     +counts.updated+' '+hrT('محدّث، ','updated, ')+counts.skipped+' '+hrT('متخطى، ','skipped, ')
     +counts.excluded+' '+hrT('مستبعد','excluded'));
   renderHR();
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR MODULE — Batch 3: salary profiles, payroll runs, advances,
+//  commissions, trainer earnings, finance posting, self payslips.
+//  Salary/bank data: ops or EXPLICIT granular grant only (hrCan was
+//  tightened so a bare 'hr' page grant never exposes payroll tabs).
+//  IBAN masked everywhere; full reveal/export need approve/export
+//  permission and are audit-logged. No hard delete; archive/cancel
+//  by status. GOSI/WPS values are editable policy settings only —
+//  no legal filing is performed by this module.
+// ════════════════════════════════════════════════════════════════════
+var _hr3State={period:'',runId:'',earnPeriod:'',commPeriod:'',advStatus:''};
+var HR3_RUN_STATUS={draft:['مسودة','Draft'],hr_review:['مراجعة HR','HR review'],
+  approved:['معتمد','Approved'],ready:['جاهز للصرف','Ready to pay'],
+  paid:['مدفوع','Paid'],locked:['مقفل','Locked'],archived:['مؤرشف','Archived']};
+var HR3_ADV_STATUS={pending_manager:['بانتظار اعتماد المدير','Pending manager'],
+  pending_hr:['بانتظار اعتماد HR','Pending HR'],approved:['معتمدة','Approved'],
+  rejected:['مرفوضة','Rejected'],cancelled:['ملغاة','Cancelled'],settled:['مسددة بالكامل','Fully settled']};
+var HR3_ENT_STATUS={pending:['بانتظار الاعتماد','Pending approval'],approved:['معتمد','Approved'],
+  rejected:['مرفوض','Rejected'],paid:['مدفوع','Paid'],cancelled:['ملغي','Cancelled']};
+var HR3_RATE_BASIS={hour:['بالساعة','Per hour'],day:['باليوم','Per day'],session:['بالجلسة','Per session'],
+  pct:['نسبة من الإيراد %','% of revenue'],fixed:['مبلغ ثابت للجلسة','Fixed per session']};
+
+function hr3Profiles(){ return hrArr('hrSalaryProfiles'); }
+function hr3Runs(){ return hrArr('hrPayrollRuns'); }
+function hr3Advances(){ return hrArr('hrAdvances'); }
+function hr3CommRules(){ return hrArr('hrCommissionRules'); }
+function hr3Commissions(){ return hrArr('hrCommissions'); }
+function hr3TrainerRates(){ return hrArr('hrTrainerRates'); }
+function hr3Earnings(){ return hrArr('hrTrainerEarnings'); }
+function hr3Round(n){ return Math.round((+n||0)*100)/100; }
+function hr3Money(n){ return hr3Round(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function hr3PeriodNow(){ return hrToday().slice(0,7); }
+function hr3NextPeriod(period){
+  var y=+period.slice(0,4), m=+period.slice(5,7)+1;
+  if(m>12){ m=1; y++; }
+  return y+'-'+String(m).padStart(2,'0');
+}
+function hr3PeriodEnd(period){
+  var y=+period.slice(0,4), m=+period.slice(5,7);
+  return period+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0');
+}
+// Configurable payroll policy (editable settings, not legal claims).
+function hr3Settings(){
+  var arr=hrArr('hrPayrollSettings');
+  var s=arr.find(function(x){return x.id==='hr_payroll_settings';});
+  if(!s){ s={id:'hr_payroll_settings',dailyRateDivisor:30,workHoursPerDay:8,
+    overtimeMultiplier:1.5,absenceDeduct:true,unpaidLeaveDeduct:true,
+    lateDeductFactor:0,cancelledSessionPct:0,bankChangeApproval:true};
+    hrTouch(s,true); arr.push(s); }
+  return s;
+}
+function hr3SettingsForm(){
+  if(!hrCan('hr-payroll','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var s=hr3Settings();
+  var body=hrField('hr3-set-div',hrT('مقسوم اليومية (الراتب ÷)','Daily-rate divisor'),hrInput('hr3-set-div',s.dailyRateDivisor,'number','min="1"'))
+    +hrField('hr3-set-hours',hrT('ساعات العمل اليومية','Work hours/day'),hrInput('hr3-set-hours',s.workHoursPerDay,'number','min="1" step="0.5"'))
+    +hrField('hr3-set-ot',hrT('معامل الساعة الإضافية','Overtime multiplier'),hrInput('hr3-set-ot',s.overtimeMultiplier,'number','min="0" step="0.25"'))
+    +hrField('hr3-set-late',hrT('معامل خصم التأخير (0 = بدون خصم)','Late deduction factor (0 = none)'),hrInput('hr3-set-late',s.lateDeductFactor,'number','min="0" step="0.1"'))
+    +hrField('hr3-set-cancel',hrT('نسبة أجر الجلسة الملغاة %','Cancelled-session pay %'),hrInput('hr3-set-cancel',s.cancelledSessionPct,'number','min="0" max="100"'))
+    +hrField('hr3-set-abs',hrT('خصم الغياب','Deduct absence'),hrSelect('hr3-set-abs',
+      '<option value="1"'+(s.absenceDeduct?' selected':'')+'>'+hrT('نعم','Yes')+'</option><option value="0"'+(!s.absenceDeduct?' selected':'')+'>'+hrT('لا','No')+'</option>'))
+    +hrField('hr3-set-unpaid',hrT('خصم الإجازة بدون راتب','Deduct unpaid leave'),hrSelect('hr3-set-unpaid',
+      '<option value="1"'+(s.unpaidLeaveDeduct?' selected':'')+'>'+hrT('نعم','Yes')+'</option><option value="0"'+(!s.unpaidLeaveDeduct?' selected':'')+'>'+hrT('لا','No')+'</option>'))
+    +hrField('hr3-set-bank',hrT('اعتماد تغيير الحساب البنكي','Bank-change approval'),hrSelect('hr3-set-bank',
+      '<option value="1"'+(s.bankChangeApproval?' selected':'')+'>'+hrT('مطلوب','Required')+'</option><option value="0"'+(!s.bankChangeApproval?' selected':'')+'>'+hrT('غير مطلوب','Not required')+'</option>'));
+  hrOpenForm(hrT('إعدادات الرواتب (سياسة قابلة للتعديل)','Payroll settings (editable policy)'),body,'hr3SaveSettings()');
+}
+function hr3SaveSettings(){
+  var s=hr3Settings();
+  s.dailyRateDivisor=Math.max(1,+hrVal('hr3-set-div')||30);
+  s.workHoursPerDay=Math.max(1,+hrVal('hr3-set-hours')||8);
+  s.overtimeMultiplier=Math.max(0,+hrVal('hr3-set-ot')||0);
+  s.lateDeductFactor=Math.max(0,+hrVal('hr3-set-late')||0);
+  s.cancelledSessionPct=Math.min(100,Math.max(0,+hrVal('hr3-set-cancel')||0));
+  s.absenceDeduct=hrVal('hr3-set-abs')==='1';
+  s.unpaidLeaveDeduct=hrVal('hr3-set-unpaid')==='1';
+  s.bankChangeApproval=hrVal('hr3-set-bank')==='1';
+  hrTouch(s,false);
+  hrPersist('update','payrollSettings',s.id,'',hrT('تعديل إعدادات الرواتب','Payroll settings updated'));
+  hrCloseForm(); renderHR();
+}
+
+// ── Salary profiles (versioned; old versions preserved) ──
+function hr3ProfileFor(personId,asOfDate){
+  var list=hr3Profiles().filter(function(p){return p.personId===personId&&p.status!=='archived';})
+    .sort(function(a,b){return String(b.effectiveDate||'').localeCompare(String(a.effectiveDate||''));});
+  if(!list.length) return null;
+  var eff=list.find(function(p){return (p.effectiveDate||'')<=(asOfDate||hrToday());});
+  return eff||list[list.length-1];
+}
+function hr3AllowancesTotal(p){
+  if(!p) return 0;
+  var extra=(p.otherAllowances||[]).reduce(function(a,x){return a+(+x.amount||0);},0);
+  return hr3Round((+p.housing||0)+(+p.transport||0)+extra);
+}
+function hr3Gross(p){ return p?hr3Round((+p.basic||0)+hr3AllowancesTotal(p)):0; }
+function hr3CanSeeSalary(personId){
+  if(typeof CU==='undefined'||!CU) return false;
+  if(CU.dept==='ops') return true;
+  if(hrCan('hr-payroll','view')) return true;
+  var me=(typeof hr2MyPerson==='function')?hr2MyPerson():null;
+  return !!(me&&me.id===personId); // own profile/payslip only
+}
+function hr3ProfileForm(personId){
+  if(!hrCan('hr-payroll','add')&&!hrCan('hr-payroll','edit')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var cur=personId?hr3ProfileFor(personId):null;
+  var p=cur||{basic:'',housing:'',transport:'',otherAllowances:[],bankName:'',iban:'',
+    paymentMethod:'bank',gosiEmployeePct:0,gosiEmployerPct:0,otherDeduction:0,effectiveDate:hrToday()};
+  var other=(p.otherAllowances&&p.otherAllowances[0])||{name:'',amount:''};
+  var body=hrField('hr3-p-person',hrT('الشخص','Person'),hrSelect('hr3-p-person',
+      hrOptions(people,personId||'',function(x){return x.name;})))
+    +hrField('hr3-p-eff',hrT('تاريخ السريان','Effective date'),hrInput('hr3-p-eff',p.effectiveDate||hrToday(),'date'))
+    +hrField('hr3-p-basic',hrT('الراتب الأساسي','Basic salary'),hrInput('hr3-p-basic',p.basic,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-housing',hrT('بدل سكن','Housing allowance'),hrInput('hr3-p-housing',p.housing,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-transport',hrT('بدل نقل','Transport allowance'),hrInput('hr3-p-transport',p.transport,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-othername',hrT('بدل آخر — الاسم','Other allowance — name'),hrInput('hr3-p-othername',other.name))
+    +hrField('hr3-p-otheramt',hrT('بدل آخر — المبلغ','Other allowance — amount'),hrInput('hr3-p-otheramt',other.amount,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-bank',hrT('البنك','Bank name'),hrInput('hr3-p-bank',p.bankName))
+    +hrField('hr3-p-iban',hrT('IBAN (يظهر مقنّعًا)','IBAN (shown masked)'),hrInput('hr3-p-iban',p.iban,'text','dir="ltr" autocomplete="off"'))
+    +hrField('hr3-p-method',hrT('طريقة الدفع','Payment method'),hrSelect('hr3-p-method',hrEnumOptions(
+      {bank:['تحويل بنكي','Bank transfer'],cash:['نقدي','Cash'],cheque:['شيك','Cheque']},p.paymentMethod||'bank')))
+    +hrField('hr3-p-gosi-emp',hrT('استقطاع تأمينات الموظف % (إعداد)','Employee insurance deduction % (setting)'),hrInput('hr3-p-gosi-emp',p.gosiEmployeePct,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-gosi-er',hrT('حصة جهة العمل % (إعداد)','Employer share % (setting)'),hrInput('hr3-p-gosi-er',p.gosiEmployerPct,'number','min="0" step="0.01"'))
+    +hrField('hr3-p-otherded',hrT('استقطاع ثابت آخر','Other fixed deduction'),hrInput('hr3-p-otherded',p.otherDeduction,'number','min="0" step="0.01"'));
+  hrOpenForm(hrT('ملف راتب (نسخة جديدة بسريان)','Salary profile (new effective version)'),body,'hr3SaveProfile()');
+}
+function hr3SaveProfile(){
+  var personId=hrVal('hr3-p-person'); if(!personId){ alert(hrT('اختر الشخص','Pick a person')); return; }
+  var prev=hr3ProfileFor(personId);
+  var iban=hrVal('hr3-p-iban').replace(/\s+/g,'').toUpperCase();
+  var bankName=hrVal('hr3-p-bank');
+  var rec={id:hrId('hrsal'),personId:personId,status:'active',
+    effectiveDate:hrVal('hr3-p-eff')||hrToday(),
+    basic:+hrVal('hr3-p-basic')||0,housing:+hrVal('hr3-p-housing')||0,
+    transport:+hrVal('hr3-p-transport')||0,
+    otherAllowances:(+hrVal('hr3-p-otheramt')||0)>0
+      ?[{name:hrVal('hr3-p-othername')||hrT('بدل آخر','Other allowance'),amount:+hrVal('hr3-p-otheramt')}]:[],
+    bankName:bankName,iban:iban,paymentMethod:hrVal('hr3-p-method'),
+    gosiEmployeePct:+hrVal('hr3-p-gosi-emp')||0,gosiEmployerPct:+hrVal('hr3-p-gosi-er')||0,
+    otherDeduction:+hrVal('hr3-p-otherded')||0};
+  // Bank change on an existing profile may require approval before effective.
+  var bankChanged=prev&&((prev.iban||'')!==iban||(prev.bankName||'')!==bankName);
+  if(bankChanged&&hr3Settings().bankChangeApproval&&CU.dept!=='ops'&&!hrCan('hr-payroll','approve')){
+    rec.iban=prev.iban||''; rec.bankName=prev.bankName||'';
+    rec.pendingBank={iban:iban,bankName:bankName,requestedBy:CU.name,at:hrNow()};
+  }
+  hrTouch(rec,true); hr3Profiles().push(rec);
+  hrPersist('create','salaryProfile',rec.id,personId,
+    hrT('ملف راتب: ','Salary profile: ')+hrPersonName(personId)
+    +(rec.pendingBank?hrT(' (تغيير بنكي بانتظار الاعتماد)',' (bank change pending approval)'):''));
+  hrCloseForm(); renderHR();
+}
+function hr3DecideBank(profileId,approve){
+  var p=hrById(hr3Profiles(),profileId); if(!p||!p.pendingBank) return;
+  if(CU.dept!=='ops'&&!hrCan('hr-payroll','approve')){ alert(hrT('ليس لديك صلاحية اعتماد','No approve permission')); return; }
+  if(approve){ p.iban=p.pendingBank.iban; p.bankName=p.pendingBank.bankName; }
+  var summary=(approve?hrT('اعتماد تغيير بنكي: ','Bank change approved: ')
+                      :hrT('رفض تغيير بنكي: ','Bank change rejected: '))+hrPersonName(p.personId);
+  delete p.pendingBank; hrTouch(p,false);
+  hrPersist(approve?'approve':'reject','salaryProfile',p.id,p.personId,summary);
+  renderHR();
+}
+function hr3RevealIban(profileId){
+  var p=hrById(hr3Profiles(),profileId); if(!p) return;
+  if(CU.dept!=='ops'&&!hrCan('hr-payroll','approve')){
+    alert(hrT('إظهار IBAN كاملًا يحتاج صلاحية اعتماد الرواتب','Full IBAN reveal needs payroll approve permission')); return; }
+  hrPersist('reveal','salaryProfile',p.id,p.personId,
+    hrT('إظهار IBAN: ','IBAN revealed: ')+hrPersonName(p.personId));
+  alert(hrT('IBAN: ','IBAN: ')+(p.iban||'—'));
+  renderHR();
+}
+function hr3ProfileHistory(personId){
+  var list=hr3Profiles().filter(function(p){return p.personId===personId;})
+    .sort(function(a,b){return String(b.effectiveDate||'').localeCompare(String(a.effectiveDate||''));});
+  alert(hrPersonName(personId)+'\n'+list.map(function(p){
+    return (p.effectiveDate||'')+' · '+hrT('أساسي ','basic ')+hr3Money(p.basic)
+      +' · '+hrT('بدلات ','allowances ')+hr3Money(hr3AllowancesTotal(p))
+      +' · IBAN '+hrMask(p.iban)+(p.status==='archived'?' · '+hrT('مؤرشف','archived'):'');
+  }).join('\n'));
+}
+
+// ── Advances (السلف) ──
+function hr3AdvanceRemaining(adv){
+  return hr3Round((adv.installments||[]).filter(function(i){return i.status==='pending';})
+    .reduce(function(a,i){return a+(+i.amount||0);},0));
+}
+function hr3AdvanceForm(personId){
+  var me=hr2MyPerson();
+  var canForOthers=hrCan('hr-advances','add')||hrCan('hr-advances','edit')||CU.dept==='ops';
+  var people=canForOthers?hrPeople().filter(function(p){return p.status==='active';}):(me?[me]:[]);
+  if(!people.length){ alert(hrT('حسابك غير مرتبط بملف موظف في HR.','Your account is not linked to an HR person record.')); return; }
+  var body=hrField('hr3-adv-person',hrT('الشخص','Person'),hrSelect('hr3-adv-person',
+      hrOptions(people,personId||(me?me.id:''),function(p){return p.name;})))
+    +hrField('hr3-adv-amount',hrT('مبلغ السلفة','Advance amount'),hrInput('hr3-adv-amount','','number','min="0" step="0.01"'))
+    +hrField('hr3-adv-count',hrT('عدد الأقساط الشهرية','Monthly installments'),hrInput('hr3-adv-count','1','number','min="1" max="60"'))
+    +hrField('hr3-adv-start',hrT('شهر بدء الخصم (YYYY-MM)','First deduction month (YYYY-MM)'),
+      hrInput('hr3-adv-start',hr3NextPeriod(hr3PeriodNow())))
+    +hrField('hr3-adv-reason',hrT('السبب','Reason'),hrInput('hr3-adv-reason',''),true);
+  hrOpenForm(hrT('طلب سلفة','Advance request'),body,'hr3SaveAdvance()',hrT('إرسال الطلب','Submit'));
+}
+function hr3SaveAdvance(){
+  var personId=hrVal('hr3-adv-person'), person=hrPerson(personId);
+  var amount=+hrVal('hr3-adv-amount')||0, count=Math.max(1,Math.min(60,+hrVal('hr3-adv-count')||1));
+  var start=hrVal('hr3-adv-start');
+  if(!person||amount<=0||!/^\d{4}-\d{2}$/.test(start)){ alert(hrT('تحقق من الشخص والمبلغ وشهر البدء','Check person, amount and start month')); return; }
+  var me=hr2MyPerson();
+  var canForOthers=hrCan('hr-advances','add')||hrCan('hr-advances','edit')||CU.dept==='ops';
+  if(!canForOthers&&(!me||me.id!==personId)){ alert(hrT('يمكنك طلب سلفة لنفسك فقط','You can only request an advance for yourself')); return; }
+  var adv={id:hrId('hradv'),personId:personId,managerId:person.managerId||'',amount:hr3Round(amount),
+    installmentsCount:count,startPeriod:start,reason:hrVal('hr3-adv-reason'),
+    status:hr2InitialStatus(person),installments:[],settlements:[],
+    history:[{at:hrNow(),by:CU.name,action:'created'}]};
+  hrTouch(adv,true); hr3Advances().push(adv);
+  hrPersist('create','advance',adv.id,personId,
+    hrT('طلب سلفة: ','Advance request: ')+person.name+' '+hr3Money(amount));
+  hrCloseForm(); renderHR();
+}
+function hr3CanApproveAdvance(adv){
+  if(typeof CU==='undefined'||!CU) return false;
+  if(adv.status==='pending_manager'){
+    var me=hr2MyPerson();
+    return CU.dept==='ops'||hrCan('hr-advances','approve')||(me&&me.id===adv.managerId);
+  }
+  if(adv.status==='pending_hr') return CU.dept==='ops'||hrCan('hr-advances','approve');
+  return false;
+}
+function hr3BuildInstallments(adv){
+  var per=hr3Round(adv.amount/adv.installmentsCount), out=[], period=adv.startPeriod;
+  for(var i=0;i<adv.installmentsCount;i++){
+    var amt=(i===adv.installmentsCount-1)
+      ?hr3Round(adv.amount-per*(adv.installmentsCount-1)):per;
+    out.push({n:i+1,amount:amt,duePeriod:period,status:'pending',runId:''});
+    period=hr3NextPeriod(period);
+  }
+  return out;
+}
+function hr3ApproveAdvance(id){
+  var adv=hrById(hr3Advances(),id); if(!adv||!hr3CanApproveAdvance(adv)) return;
+  adv.history=adv.history||[];
+  if(adv.status==='pending_manager'){
+    adv.status='pending_hr';
+    adv.history.push({at:hrNow(),by:CU.name,action:'manager_approved'});
+  } else {
+    adv.status='approved'; adv.decidedAt=hrNow(); adv.decidedBy=CU.name;
+    adv.installments=hr3BuildInstallments(adv);
+    adv.history.push({at:hrNow(),by:CU.name,action:'approved'});
+  }
+  hrTouch(adv,false);
+  hrPersist('approve','advance',adv.id,adv.personId,
+    hrT('اعتماد سلفة: ','Advance approved: ')+hrPersonName(adv.personId)+' '+hr3Money(adv.amount));
+  renderHR();
+}
+function hr3RejectAdvance(id){
+  var adv=hrById(hr3Advances(),id); if(!adv||!hr3CanApproveAdvance(adv)) return;
+  var reason=prompt(hrT('سبب الرفض:','Rejection reason:')); if(reason===null) return;
+  adv.status='rejected'; adv.decisionReason=reason; adv.decidedAt=hrNow(); adv.decidedBy=CU.name;
+  adv.history=adv.history||[]; adv.history.push({at:hrNow(),by:CU.name,action:'rejected',reason:reason});
+  hrTouch(adv,false);
+  hrPersist('reject','advance',adv.id,adv.personId,
+    hrT('رفض سلفة: ','Advance rejected: ')+hrPersonName(adv.personId)+' — '+reason);
+  renderHR();
+}
+function hr3CancelAdvance(id){
+  var adv=hrById(hr3Advances(),id); if(!adv) return;
+  var me=hr2MyPerson();
+  if(!(me&&me.id===adv.personId)&&!hrCan('hr-advances','edit')&&CU.dept!=='ops'){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(!['pending_manager','pending_hr'].includes(adv.status)){
+    alert(hrT('لا يمكن إلغاء سلفة معتمدة؛ استخدم التسوية المبكرة','Approved advances cannot be cancelled; use early settlement')); return; }
+  if(!confirm(hrT('إلغاء طلب السلفة؟','Cancel advance request?'))) return;
+  adv.status='cancelled'; hrTouch(adv,false);
+  hrPersist('cancel','advance',adv.id,adv.personId,
+    hrT('إلغاء سلفة: ','Advance cancelled: ')+hrPersonName(adv.personId));
+  renderHR();
+}
+function hr3SettleAdvance(id){
+  var adv=hrById(hr3Advances(),id); if(!adv||adv.status!=='approved') return;
+  if(!hrCan('hr-advances','edit')&&CU.dept!=='ops'){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var remaining=hr3AdvanceRemaining(adv);
+  var v=prompt(hrT('مبلغ التسوية المبكرة (المتبقي '+hr3Money(remaining)+'):',
+    'Early settlement amount (remaining '+hr3Money(remaining)+'):'));
+  if(v===null) return;
+  var amount=Math.min(remaining,Math.max(0,+v||0));
+  if(amount<=0) return;
+  var left=amount;
+  (adv.installments||[]).forEach(function(inst){
+    if(left<=0||inst.status!=='pending') return;
+    if(inst.amount<=left){ left=hr3Round(left-inst.amount); inst.status='settled'; }
+    else { inst.amount=hr3Round(inst.amount-left); left=0; }
+  });
+  adv.settlements=adv.settlements||[];
+  adv.settlements.push({at:hrNow(),by:CU.name,amount:amount});
+  if(hr3AdvanceRemaining(adv)<=0) adv.status='settled';
+  hrTouch(adv,false);
+  hrPersist('update','advance',adv.id,adv.personId,
+    hrT('تسوية سلفة: ','Advance settlement: ')+hrPersonName(adv.personId)+' '+hr3Money(amount));
+  renderHR();
+}
+function hr3AdvanceRow(adv,showActions){
+  var remaining=adv.status==='approved'||adv.status==='settled'?hr3AdvanceRemaining(adv):null;
+  return '<div style="padding:9px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    +'<div><b style="color:#F5F7FA">'+hrEsc(hrPersonName(adv.personId))+'</b> · '+hr3Money(adv.amount)
+    +' <span style="color:#6A85A5;font-size:12px">'+adv.installmentsCount+' '+hrT('قسط من','installments from')
+    +' '+hrEsc(adv.startPeriod)
+    +(remaining!==null?' · '+hrT('المتبقي ','remaining ')+hr3Money(remaining):'')+'</span></div>'
+    +'<span class="pill" style="background:rgba(201,168,76,.15);color:#C9A84C">'+hrEsc(hrLabel(HR3_ADV_STATUS,adv.status))+'</span></div>'
+    +(adv.reason?'<div style="color:#C7D3E4;font-size:12px">'+hrEsc(adv.reason)+'</div>':'')
+    +(adv.decisionReason?'<div style="color:#E74C3C;font-size:12px">'+hrT('سبب الرفض: ','Rejection: ')+hrEsc(adv.decisionReason)+'</div>':'')
+    +(showActions?'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+      +(hr3CanApproveAdvance(adv)?'<button class="btn btn-teal btn-sm" onclick="hr3ApproveAdvance(\''+adv.id+'\')">✔ '+hrT('اعتماد','Approve')+'</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="hr3RejectAdvance(\''+adv.id+'\')">✕ '+hrT('رفض','Reject')+'</button>':'')
+      +(['pending_manager','pending_hr'].includes(adv.status)
+        ?'<button class="btn btn-ghost btn-sm" onclick="hr3CancelAdvance(\''+adv.id+'\')">'+hrT('إلغاء','Cancel')+'</button>':'')
+      +(adv.status==='approved'&&(hrCan('hr-advances','edit')||CU.dept==='ops')
+        ?'<button class="btn btn-ghost btn-sm" onclick="hr3SettleAdvance(\''+adv.id+'\')">'+hrT('تسوية مبكرة','Early settlement')+'</button>':'')
+      +'</div>':'')
+    +'</div>';
+}
+function hr3RenderAdvances(){
+  var list=hr3Advances().slice().sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var pending=list.filter(function(a){return hr3CanApproveAdvance(a);});
+  var html='<div class="card"><div class="section-title">✅ '+hrT('سلف بانتظار اعتمادي','Advances awaiting my approval')
+    +' ('+pending.length+')</div>'
+    +(pending.length?pending.map(function(a){return hr3AdvanceRow(a,true);}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا سلف بانتظار اعتمادك.','Nothing awaiting your approval.')+'</div>')+'</div>';
+  html+='<div class="card"><div class="section-title">🧾 '+hrT('السلف','Advances')+'</div>'
+    +'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3AdvanceForm(\'\')">+ '
+    +hrT('طلب سلفة','Advance request')+'</button></div>'
+    +(list.length?list.slice(0,200).map(function(a){return hr3AdvanceRow(a,true);}).join('')
+      :hrEmpty(hrT('لا سلف بعد.','No advances yet.')))+'</div>';
+  return html;
+}
+
+// ── Commissions ──
+function hr3CommRuleForm(id){
+  if(!hrCan('hr-entitlements',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var r=id?hrById(hr3CommRules(),id):{basis:'collections',pct:'',cap:'',min:''};
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr3-cr-person',hrT('الشخص (أو اتركه لقاعدة فريق)','Person (blank = team rule)'),
+      hrSelect('hr3-cr-person',hrOptions(people,r.personId||'',function(p){return p.name;},hrT('— فريق/عام —','— Team/general —'))))
+    +hrField('hr3-cr-team',hrT('اسم الفريق (إن وجد)','Team name (optional)'),hrInput('hr3-cr-team',r.teamName))
+    +hrField('hr3-cr-basis',hrT('أساس الاحتساب','Basis'),hrSelect('hr3-cr-basis',hrEnumOptions(
+      {sales:['نسبة من المبيعات/الفوترة','% of sales/invoicing'],collections:['نسبة من التحصيل','% of collections']},r.basis||'collections')))
+    +hrField('hr3-cr-pct',hrT('النسبة %','Percent %'),hrInput('hr3-cr-pct',r.pct,'number','min="0" step="0.01"'))
+    +hrField('hr3-cr-cap',hrT('سقف شهري (اختياري)','Monthly cap (optional)'),hrInput('hr3-cr-cap',r.cap,'number','min="0" step="0.01"'))
+    +hrField('hr3-cr-min',hrT('حد أدنى (اختياري)','Minimum (optional)'),hrInput('hr3-cr-min',r.min,'number','min="0" step="0.01"'));
+  hrOpenForm(id?hrT('تعديل قاعدة عمولة','Edit commission rule'):hrT('قاعدة عمولة جديدة','New commission rule'),
+    body,"hr3SaveCommRule('"+(id||'')+"')");
+}
+function hr3SaveCommRule(id){
+  var pct=+hrVal('hr3-cr-pct')||0;
+  if(pct<=0){ alert(hrT('أدخل النسبة','Enter percent')); return; }
+  var rec=id?hrById(hr3CommRules(),id):{id:hrId('hrcr'),status:'active'};
+  Object.assign(rec,{personId:hrVal('hr3-cr-person'),teamName:hrVal('hr3-cr-team'),
+    basis:hrVal('hr3-cr-basis'),pct:pct,
+    cap:hrVal('hr3-cr-cap')===''?null:+hrVal('hr3-cr-cap'),
+    min:hrVal('hr3-cr-min')===''?null:+hrVal('hr3-cr-min')});
+  hrTouch(rec,!id); if(!id) hr3CommRules().push(rec);
+  hrPersist(id?'update':'create','commissionRule',rec.id,rec.personId,
+    hrT('قاعدة عمولة ','Commission rule ')+pct+'% '+(rec.personId?hrPersonName(rec.personId):(rec.teamName||'')));
+  hrCloseForm(); renderHR();
+}
+function hr3ArchiveCommRule(id){
+  var r=hrById(hr3CommRules(),id); if(!r) return;
+  if(!confirm(hrT('أرشفة قاعدة العمولة؟','Archive commission rule?'))) return;
+  r.status='archived'; hrTouch(r,false);
+  hrPersist('archive','commissionRule',r.id,r.personId,hrT('أرشفة قاعدة عمولة','Commission rule archived'));
+  renderHR();
+}
+function hr3CommissionAmount(rule,base){
+  var amt=hr3Round((+base||0)*(+rule.pct||0)/100);
+  if(rule.cap!==null&&rule.cap!==undefined&&amt>+rule.cap) amt=hr3Round(+rule.cap);
+  if(rule.min!==null&&rule.min!==undefined&&amt>0&&amt<+rule.min) amt=hr3Round(+rule.min);
+  return amt;
+}
+// Auto-calc base from invoices: salesperson matched by NAME (invoices store
+// salesPerson/createdBy as names). Sales = invoice date in period;
+// collections = paid invoices by paidDate (fallback issue date).
+function hr3CommissionBase(person,rule,period){
+  if(!person) return {base:0,count:0};
+  var invs=(DB.invoices||[]).filter(function(inv){
+    if(!inv||(inv.salesPerson||inv.createdBy)!==person.name) return false;
+    if(rule.basis==='collections'){
+      if(inv.status!=='مدفوع') return false;
+      return String(inv.paidDate||inv.date||'').slice(0,7)===period;
+    }
+    return String(inv.date||'').slice(0,7)===period;
+  });
+  return {base:hr3Round(invs.reduce(function(a,inv){
+      return a+(typeof inv.subtotal==='number'?inv.subtotal:(+inv.amount||0));},0)),
+    count:invs.length};
+}
+function hr3AutoCommission(ruleId,period){
+  var rule=hrById(hr3CommRules(),ruleId); if(!rule) return null;
+  var person=hrPerson(rule.personId);
+  if(!person){ alert(hrT('الاحتساب التلقائي لقواعد الأشخاص فقط؛ قواعد الفريق تُدخل يدويًا',
+    'Auto-calc is for person rules only; team rules are entered manually')); return null; }
+  if(!/^\d{4}-\d{2}$/.test(period||'')){ alert(hrT('أدخل الشهر YYYY-MM','Enter month YYYY-MM')); return null; }
+  var dup=hr3Commissions().some(function(c){return c.ruleId===ruleId&&c.period===period
+    &&c.personId===rule.personId&&c.status!=='rejected'&&c.status!=='cancelled';});
+  if(dup){ alert(hrT('توجد عمولة محسوبة لهذه القاعدة في هذا الشهر','A commission for this rule/period already exists')); return null; }
+  var b=hr3CommissionBase(person,rule,period);
+  var amount=hr3CommissionAmount(rule,b.base);
+  if(!confirm(hrT('معاينة: أساس '+hr3Money(b.base)+' من '+b.count+' فاتورة × '+rule.pct
+      +'% = عمولة '+hr3Money(amount)+'. إنشاء قيد بانتظار الاعتماد؟',
+      'Preview: base '+hr3Money(b.base)+' from '+b.count+' invoices × '+rule.pct
+      +'% = '+hr3Money(amount)+'. Create pending entry?'))) return null;
+  var rec={id:hrId('hrcom'),personId:rule.personId,ruleId:ruleId,period:period,
+    baseAmount:b.base,amount:amount,status:'pending',source:'auto',
+    sourceRef:hrT('فواتير ','Invoices ')+period+' ('+b.count+')'};
+  hrTouch(rec,true); hr3Commissions().push(rec);
+  hrPersist('create','commission',rec.id,rec.personId,
+    hrT('عمولة محسوبة: ','Commission calculated: ')+person.name+' '+period+' '+hr3Money(amount));
+  renderHR();
+  return rec;
+}
+function hr3CommissionForm(){
+  if(!hrCan('hr-entitlements','add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var rules=hr3CommRules().filter(function(r){return r.status!=='archived';});
+  var body=hrField('hr3-cm-person',hrT('الشخص','Person'),hrSelect('hr3-cm-person',
+      hrOptions(people,'',function(p){return p.name;})))
+    +hrField('hr3-cm-rule',hrT('القاعدة (اختياري)','Rule (optional)'),hrSelect('hr3-cm-rule',
+      hrOptions(rules,'',function(r){return (r.personId?hrPersonName(r.personId):(r.teamName||''))+' '+r.pct+'%';},hrT('— بدون قاعدة —','— No rule —'))))
+    +hrField('hr3-cm-period',hrT('الشهر (YYYY-MM)','Month (YYYY-MM)'),hrInput('hr3-cm-period',hr3PeriodNow()))
+    +hrField('hr3-cm-amount',hrT('مبلغ العمولة','Commission amount'),hrInput('hr3-cm-amount','','number','min="0" step="0.01"'))
+    +hrField('hr3-cm-ref',hrT('مرجع المصدر (فاتورة/عميل)','Source reference (invoice/lead)'),hrInput('hr3-cm-ref',''),true);
+  hrOpenForm(hrT('عمولة يدوية','Manual commission'),body,'hr3SaveCommission()');
+}
+function hr3SaveCommission(){
+  var personId=hrVal('hr3-cm-person'), amount=+hrVal('hr3-cm-amount')||0;
+  var period=hrVal('hr3-cm-period');
+  if(!personId||amount<=0||!/^\d{4}-\d{2}$/.test(period)){ alert(hrT('تحقق من الشخص والمبلغ والشهر','Check person, amount and month')); return; }
+  var rec={id:hrId('hrcom'),personId:personId,ruleId:hrVal('hr3-cm-rule'),period:period,
+    amount:hr3Round(amount),status:'pending',source:'manual',sourceRef:hrVal('hr3-cm-ref')};
+  hrTouch(rec,true); hr3Commissions().push(rec);
+  hrPersist('create','commission',rec.id,personId,
+    hrT('عمولة يدوية: ','Manual commission: ')+hrPersonName(personId)+' '+hr3Money(amount));
+  hrCloseForm(); renderHR();
+}
+function hr3DecideEntitlement(kind,id,approve){
+  var arr=kind==='commission'?hr3Commissions():hr3Earnings();
+  var rec=hrById(arr,id); if(!rec||rec.status!=='pending') return;
+  if(CU.dept!=='ops'&&!hrCan('hr-entitlements','approve')){
+    alert(hrT('ليس لديك صلاحية اعتماد','No approve permission')); return; }
+  rec.status=approve?'approved':'rejected';
+  rec.decidedAt=hrNow(); rec.decidedBy=CU.name; hrTouch(rec,false);
+  hrPersist(approve?'approve':'reject',kind,rec.id,rec.personId,
+    (approve?hrT('اعتماد ','Approved '):hrT('رفض ','Rejected '))
+    +(kind==='commission'?hrT('عمولة: ','commission: '):hrT('مستحق مدرب: ','trainer earning: '))
+    +hrPersonName(rec.personId)+' '+hr3Money(rec.amount));
+  renderHR();
+}
+
+// ── Trainer rates & earnings ──
+function hr3TrainerRateForm(id){
+  if(!hrCan('hr-entitlements',id?'edit':'add')){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var r=id?hrById(hr3TrainerRates(),id):{basis:'session',amount:'',course:''};
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var body=hrField('hr3-tr-person',hrT('المدرب (شخص HR)','Trainer (HR person)'),hrSelect('hr3-tr-person',
+      hrOptions(people,r.personId||'',function(p){return p.name;})))
+    +hrField('hr3-tr-course',hrT('الدورة (فارغ = كل الدورات)','Course (blank = all)'),hrInput('hr3-tr-course',r.course))
+    +hrField('hr3-tr-basis',hrT('أساس الأجر','Rate basis'),hrSelect('hr3-tr-basis',hrEnumOptions(HR3_RATE_BASIS,r.basis||'session')))
+    +hrField('hr3-tr-amount',hrT('القيمة / النسبة %','Amount / percent %'),hrInput('hr3-tr-amount',r.amount,'number','min="0" step="0.01"'));
+  hrOpenForm(id?hrT('تعديل قاعدة أجر مدرب','Edit trainer rate'):hrT('قاعدة أجر مدرب جديدة','New trainer rate'),
+    body,"hr3SaveTrainerRate('"+(id||'')+"')");
+}
+function hr3SaveTrainerRate(id){
+  var personId=hrVal('hr3-tr-person'), amount=+hrVal('hr3-tr-amount')||0;
+  if(!personId||amount<=0){ alert(hrT('اختر المدرب والقيمة','Pick trainer and amount')); return; }
+  var rec=id?hrById(hr3TrainerRates(),id):{id:hrId('hrtr'),status:'active'};
+  Object.assign(rec,{personId:personId,course:hrVal('hr3-tr-course'),
+    basis:hrVal('hr3-tr-basis'),amount:amount});
+  hrTouch(rec,!id); if(!id) hr3TrainerRates().push(rec);
+  hrPersist(id?'update':'create','trainerRate',rec.id,personId,
+    hrT('قاعدة أجر مدرب: ','Trainer rate: ')+hrPersonName(personId)+' '
+    +hrLabel(HR3_RATE_BASIS,rec.basis)+' '+amount);
+  hrCloseForm(); renderHR();
+}
+function hr3ArchiveTrainerRate(id){
+  var r=hrById(hr3TrainerRates(),id); if(!r) return;
+  if(!confirm(hrT('أرشفة قاعدة الأجر؟','Archive trainer rate?'))) return;
+  r.status='archived'; hrTouch(r,false);
+  hrPersist('archive','trainerRate',r.id,r.personId,hrT('أرشفة قاعدة أجر مدرب','Trainer rate archived'));
+  renderHR();
+}
+function hr3SessionHours(s){
+  var a=hr2TimeMin(s.start), b=hr2TimeMin(s.end);
+  if(a===null||b===null||b<=a) return 0;
+  return hr3Round((b-a)/60);
+}
+function hr3SessionRevenue(s,period){
+  return hr3Round((DB.invoices||[]).filter(function(inv){
+    if(!inv||String(inv.date||'').slice(0,7)!==period) return false;
+    var courseOk=!s.course||!inv.course
+      ||String(inv.course).indexOf(s.course)>=0||String(s.course).indexOf(inv.course)>=0;
+    var clientOk=!s.client||!inv.client||inv.client===s.client;
+    return courseOk&&clientOk;
+  }).reduce(function(a,inv){return a+(typeof inv.subtotal==='number'?inv.subtotal:(+inv.amount||0));},0));
+}
+function hr3EarningAmount(rate,session,period){
+  var cancelled=/ملغ|cancel/i.test(String(session.status||''));
+  var amount=0, qty=1, note='';
+  if(rate.basis==='hour'){ qty=hr3SessionHours(session); amount=qty*rate.amount;
+    if(!qty) note=hrT('بدون وقت بداية/نهاية في الجلسة','No start/end time on session'); }
+  else if(rate.basis==='day'){ qty=1; amount=rate.amount; }
+  else if(rate.basis==='pct'){ var rev=hr3SessionRevenue(session,period);
+    qty=rev; amount=rev*rate.amount/100;
+    note=hrT('إيراد مرتبط تقديري: ','Linked revenue (estimate): ')+hr3Money(rev); }
+  else { qty=1; amount=rate.amount; } // session / fixed
+  if(cancelled) amount=amount*(+hr3Settings().cancelledSessionPct||0)/100;
+  return {amount:hr3Round(amount),qty:qty,cancelled:cancelled,note:note};
+}
+function hr3GenerateEarnings(period){
+  if(!hrCan('hr-entitlements','add')&&CU.dept!=='ops'){ alert(hrT('ليس لديك صلاحية','No permission')); return 0; }
+  if(!/^\d{4}-\d{2}$/.test(period||'')){ alert(hrT('أدخل الشهر YYYY-MM','Enter month YYYY-MM')); return 0; }
+  var created=0, skipped=0;
+  hr3TrainerRates().filter(function(r){return r.status!=='archived';}).forEach(function(rate){
+    var person=hrPerson(rate.personId); if(!person) return;
+    var trainer=(DB.trainers||[]).find(function(t){return t.id===person.trainerId;});
+    var names=[person.name]; if(trainer) names.push(trainer.name);
+    (DB.sessions||[]).filter(function(s){
+      return s&&String(s.startDate||'').slice(0,7)===period&&s.startDate<=hrToday()
+        &&names.includes(s.trainer)
+        &&(!rate.course||String(s.course||'').indexOf(rate.course)>=0);
+    }).forEach(function(s){
+      var dup=hr3Earnings().some(function(e){return e.sessionId===s.id&&e.rateId===rate.id
+        &&e.status!=='rejected'&&e.status!=='cancelled';});
+      if(dup){ skipped++; return; }
+      var calc=hr3EarningAmount(rate,s,period);
+      var rec={id:hrId('hrern'),personId:rate.personId,rateId:rate.id,sessionId:s.id,
+        period:period,sessionDate:s.startDate,course:s.course||'',basis:rate.basis,
+        qty:calc.qty,rateAmount:rate.amount,amount:calc.amount,
+        cancelledSession:calc.cancelled,note:calc.note,status:'pending'};
+      hrTouch(rec,true); hr3Earnings().push(rec); created++;
+    });
+  });
+  hrPersist('create','trainerEarning','','',
+    hrT('توليد مستحقات مدربين ','Generated trainer earnings ')+period
+    +' ('+created+hrT(' جديد، ',' new, ')+skipped+hrT(' مكرر تم تخطيه)',' duplicates skipped)'));
+  renderHR();
+  return created;
+}
+function hr3PayEarningSeparate(id){
+  var e=hrById(hr3Earnings(),id); if(!e||e.status!=='approved') return;
+  if(CU.dept!=='ops'&&!hrCan('hr-entitlements','approve')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(!confirm(hrT('صرف مستحق المدرب منفصلًا خارج المسير وتسجيله مصروفًا في المالية؟',
+    'Pay this earning separately (outside payroll) and post it to Finance?'))) return;
+  e.status='paid'; e.paidAt=hrNow(); e.paidVia='separate'; hrTouch(e,false);
+  hr3PostFinance('fin_hrtr_'+e.id,'trainers',e.amount,
+    hrT('مستحق مدرب: ','Trainer earning: ')+hrPersonName(e.personId)+' '+(e.course||'')+' '+e.sessionDate,
+    {hrEarningId:e.id});
+  hrPersist('update','trainerEarning',e.id,e.personId,
+    hrT('صرف مستحق مدرب منفصل: ','Trainer earning paid separately: ')
+    +hrPersonName(e.personId)+' '+hr3Money(e.amount));
+  renderHR();
+}
+
+// ── Finance posting (idempotent by deterministic entry id) ──
+// Finance shape: tf4_finance {income:[],expenses:[{id,category,
+// description,amount,date,createdBy,createdAt,updatedAt}]} with
+// category 'salaries' / 'trainers'. A deterministic id + hrRunId /
+// hrEarningId marker makes re-posting a no-op. If the entry was
+// deleted in Finance (tombstoned), it is NOT recreated silently.
+function hr3PostFinance(entryId,category,amount,description,markers){
+  amount=hr3Round(amount);
+  if(amount<=0) return {posted:false,reason:'zero'};
+  try{
+    var deleted=JSON.parse(localStorage.getItem('tf4_deleted_fin')||'[]');
+    if(deleted.includes(entryId)) return {posted:false,reason:'tombstoned'};
+    var fd=(typeof getFinanceData==='function')?getFinanceData()
+      :JSON.parse(localStorage.getItem('tf4_finance')||'{"income":[],"expenses":[]}');
+    fd.expenses=fd.expenses||[];
+    var exists=fd.expenses.some(function(e){return e.id===entryId
+      ||(markers&&markers.hrRunId&&e.hrRunId===markers.hrRunId)
+      ||(markers&&markers.hrEarningId&&e.hrEarningId===markers.hrEarningId);});
+    if(exists) return {posted:false,reason:'exists'};
+    var entry={id:entryId,category:category,description:description,amount:amount,
+      date:hrToday(),createdBy:(typeof CU!=='undefined'&&CU)?CU.name:'HR',
+      createdAt:hrNow(),updatedAt:hrNow(),source:'hr_payroll'};
+    Object.assign(entry,markers||{});
+    fd.expenses.push(entry);
+    if(typeof saveFinanceData==='function') saveFinanceData(fd);
+    else localStorage.setItem('tf4_finance',JSON.stringify(fd));
+    return {posted:true};
+  }catch(err){ return {posted:false,reason:String(err&&err.message||err)}; }
+}
+
+// ── Payroll calculation ──
+function hr3UnpaidLeaveDays(personId,period){
+  var from=period+'-01', to=hr3PeriodEnd(period), person=hrPerson(personId);
+  return hr2Requests().filter(function(r){
+    if(r.kind!=='leave'||r.status!=='approved'||r.personId!==personId) return false;
+    var type=hr2LeaveType(r.leaveTypeId);
+    return type&&type.paid===false&&r.startDate<=to&&r.endDate>=from;
+  }).reduce(function(a,r){
+    var f=r.startDate<from?from:r.startDate, t=r.endDate>to?to:r.endDate;
+    var type=hr2LeaveType(r.leaveTypeId);
+    return a+hr2LeaveDays(person,type,f,t);
+  },0);
+}
+function hr3ClaimedElsewhere(kind,itemId,runId){
+  return hr3Runs().some(function(run){
+    if(run.id===runId||run.status==='archived') return false;
+    return (run.lines||[]).some(function(l){
+      return (l[kind]||[]).includes(itemId);
+    });
+  });
+}
+function hr3DueAdvanceInstallments(personId,period,runId){
+  var out=[];
+  hr3Advances().filter(function(a){return a.personId===personId&&a.status==='approved';})
+    .forEach(function(adv){
+      (adv.installments||[]).forEach(function(inst){
+        if(inst.status==='pending'&&inst.duePeriod<=period
+           &&!hr3ClaimedElsewhere('advanceInstallmentKeys',adv.id+':'+inst.n,runId))
+          out.push({advanceId:adv.id,n:inst.n,amount:+inst.amount||0,duePeriod:inst.duePeriod});
+      });
+    });
+  return out;
+}
+function hr3CalcLine(person,period,runId,manual){
+  var s=hr3Settings();
+  var profile=hr3ProfileFor(person.id,hr3PeriodEnd(period));
+  var basic=profile?+profile.basic||0:0;
+  var allowances=hr3AllowancesTotal(profile);
+  var gross=hr3Round(basic+allowances);
+  var daily=gross/(+s.dailyRateDivisor||30);
+  var hourly=daily/(+s.workHoursPerDay||8);
+  var sum=hr2MonthSummary(person.id,period);
+  var overtimeHours=+sum.overtimeHours||0;
+  var overtimeAmount=hr3Round(overtimeHours*hourly*(+s.overtimeMultiplier||0));
+  var absenceDays=s.absenceDeduct?(+sum.absent||0):0;
+  var unpaidDays=s.unpaidLeaveDeduct?hr3UnpaidLeaveDays(person.id,period):0;
+  var absenceDeduction=hr3Round((absenceDays+unpaidDays)*daily);
+  var lateDeduction=hr3Round((+sum.lateMinutes||0)/60*hourly*(+s.lateDeductFactor||0));
+  var gosiEmployee=hr3Round(basic*(profile?+profile.gosiEmployeePct||0:0)/100);
+  var gosiEmployer=hr3Round(basic*(profile?+profile.gosiEmployerPct||0:0)/100);
+  var otherDeduction=profile?+profile.otherDeduction||0:0;
+  var advInst=hr3DueAdvanceInstallments(person.id,period,runId);
+  var advanceDeduction=hr3Round(advInst.reduce(function(a,i){return a+i.amount;},0));
+  var comms=hr3Commissions().filter(function(c){
+    return c.personId===person.id&&c.status==='approved'&&c.period<=period
+      &&!hr3ClaimedElsewhere('commissionIds',c.id,runId);});
+  var commissions=hr3Round(comms.reduce(function(a,c){return a+(+c.amount||0);},0));
+  var earns=hr3Earnings().filter(function(e){
+    return e.personId===person.id&&e.status==='approved'&&e.period<=period
+      &&!hr3ClaimedElsewhere('earningIds',e.id,runId);});
+  var trainerEarnings=hr3Round(earns.reduce(function(a,e){return a+(+e.amount||0);},0));
+  manual=manual||{add:0,deduct:0,note:''};
+  var net=hr3Round(gross+overtimeAmount+commissions+trainerEarnings+(+manual.add||0)
+    -absenceDeduction-lateDeduction-gosiEmployee-otherDeduction-advanceDeduction-(+manual.deduct||0));
+  return {personId:person.id,personName:person.name,departmentId:person.departmentId||'',
+    departmentName:hrDeptName(person.departmentId),profileId:profile?profile.id:'',
+    bankName:profile?profile.bankName||'':'',ibanMasked:profile?hrMask(profile.iban):'—',
+    basic:hr3Round(basic),allowances:allowances,gross:gross,
+    overtimeHours:overtimeHours,overtimeAmount:overtimeAmount,
+    absenceDays:absenceDays,unpaidLeaveDays:unpaidDays,absenceDeduction:absenceDeduction,
+    lateMinutes:+sum.lateMinutes||0,lateDeduction:lateDeduction,
+    gosiEmployee:gosiEmployee,gosiEmployer:gosiEmployer,otherDeduction:hr3Round(otherDeduction),
+    advanceDeduction:advanceDeduction,
+    advanceInstallmentKeys:advInst.map(function(i){return i.advanceId+':'+i.n;}),
+    commissions:commissions,commissionIds:comms.map(function(c){return c.id;}),
+    trainerEarnings:trainerEarnings,earningIds:earns.map(function(e){return e.id;}),
+    manualAdd:hr3Round(+manual.add||0),manualDeduct:hr3Round(+manual.deduct||0),
+    manualNote:manual.note||'',net:net};
+}
+function hr3RunTotals(run){
+  var t={gross:0,overtime:0,commissions:0,trainerEarnings:0,deductions:0,
+    gosiEmployer:0,net:0,byDept:{}};
+  (run.lines||[]).forEach(function(l){
+    t.gross=hr3Round(t.gross+l.gross); t.overtime=hr3Round(t.overtime+l.overtimeAmount);
+    t.commissions=hr3Round(t.commissions+l.commissions);
+    t.trainerEarnings=hr3Round(t.trainerEarnings+l.trainerEarnings);
+    t.gosiEmployer=hr3Round(t.gosiEmployer+l.gosiEmployer);
+    t.net=hr3Round(t.net+l.net);
+    t.deductions=hr3Round(t.deductions+l.absenceDeduction+l.lateDeduction+l.gosiEmployee
+      +l.otherDeduction+l.advanceDeduction+l.manualDeduct);
+    var d=l.departmentName||'—';
+    t.byDept[d]=hr3Round((t.byDept[d]||0)+l.net);
+  });
+  t.totalCost=hr3Round(t.net+t.gosiEmployer);
+  return t;
+}
+function hr3GenerateRun(period){
+  if(!hrCan('hr-payroll','add')&&CU.dept!=='ops'){ alert(hrT('ليس لديك صلاحية','No permission')); return null; }
+  if(!/^\d{4}-\d{2}$/.test(period||'')){ alert(hrT('أدخل الشهر YYYY-MM','Enter month YYYY-MM')); return null; }
+  var existing=hr3Runs().find(function(r){return r.period===period&&r.status!=='archived';});
+  if(existing){ alert(hrT('يوجد مسير رواتب لهذا الشهر بالفعل ('+hrLabel(HR3_RUN_STATUS,existing.status)+')',
+    'A payroll run already exists for this period')); _hr3State.runId=existing.id; renderHR(); return existing; }
+  var run={id:hrId('hrpay'),period:period,status:'draft',lines:[],history:[
+    {at:hrNow(),by:CU.name,action:'created'}]};
+  hrTouch(run,true); hr3Runs().push(run);
+  hr3RecalcRun(run,true);
+  var totals=hr3RunTotals(run);
+  hrPersist('create','payrollRun',run.id,'',
+    hrT('مسير رواتب ','Payroll run ')+period+' · '+(run.lines||[]).length
+    +hrT(' موظف · صافي ',' employees · net ')+hr3Money(totals.net));
+  _hr3State.runId=run.id; renderHR();
+  return run;
+}
+function hr3RecalcRun(run,silent){
+  if(!run||run.status!=='draft'){
+    if(!silent) alert(hrT('إعادة الاحتساب متاحة في المسودة فقط؛ المسير المقفل لا يتغير، والتصحيح يكون بتسوية في الشهر التالي',
+      'Recalculation is draft-only; locked runs are immutable — correct via next-month adjustment'));
+    return false;
+  }
+  var manualByPerson={};
+  (run.lines||[]).forEach(function(l){
+    manualByPerson[l.personId]={add:l.manualAdd,deduct:l.manualDeduct,note:l.manualNote};
+  });
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  run.lines=people.map(function(p){
+    return hr3CalcLine(p,run.period,run.id,manualByPerson[p.id]);
+  }).filter(function(l){
+    return l.profileId||l.commissions||l.trainerEarnings||l.advanceDeduction||l.manualAdd||l.manualDeduct;
+  });
+  hrTouch(run,false);
+  if(!silent){
+    hrPersist('update','payrollRun',run.id,'',
+      hrT('إعادة احتساب مسير ','Payroll recalculated ')+run.period);
+    renderHR();
+  }
+  return true;
+}
+function hr3ManualForm(runId,personId){
+  var run=hrById(hr3Runs(),runId); if(!run||run.status!=='draft') return;
+  var line=(run.lines||[]).find(function(l){return l.personId===personId;}); if(!line) return;
+  var body=hrField('hr3-m-add',hrT('إضافة يدوية (مكافأة/بدل)','Manual addition (bonus/allowance)'),
+      hrInput('hr3-m-add',line.manualAdd,'number','min="0" step="0.01"'))
+    +hrField('hr3-m-deduct',hrT('خصم يدوي / تسوية شهر سابق','Manual deduction / prior-month adjustment'),
+      hrInput('hr3-m-deduct',line.manualDeduct,'number','min="0" step="0.01"'))
+    +hrField('hr3-m-note',hrT('ملاحظة','Note'),hrInput('hr3-m-note',line.manualNote),true);
+  hrOpenForm(hrT('تسوية يدوية: ','Manual adjustment: ')+line.personName,body,
+    "hr3SaveManual('"+runId+"','"+personId+"')");
+}
+function hr3SaveManual(runId,personId){
+  var run=hrById(hr3Runs(),runId); if(!run||run.status!=='draft') return;
+  var line=(run.lines||[]).find(function(l){return l.personId===personId;}); if(!line) return;
+  line.manualAdd=hr3Round(+hrVal('hr3-m-add')||0);
+  line.manualDeduct=hr3Round(+hrVal('hr3-m-deduct')||0);
+  line.manualNote=hrVal('hr3-m-note');
+  var person=hrPerson(personId);
+  var fresh=hr3CalcLine(person,run.period,run.id,
+    {add:line.manualAdd,deduct:line.manualDeduct,note:line.manualNote});
+  Object.assign(line,fresh); hrTouch(run,false);
+  hrPersist('update','payrollRun',run.id,personId,
+    hrT('تسوية يدوية في مسير ','Manual payroll adjustment ')+run.period+': '+line.personName);
+  hrCloseForm(); renderHR();
+}
+var HR3_RUN_FLOW={draft:'hr_review',hr_review:'approved',approved:'ready',ready:'paid',paid:'locked'};
+function hr3TransitionRun(runId){
+  var run=hrById(hr3Runs(),runId); if(!run) return;
+  var next=HR3_RUN_FLOW[run.status];
+  if(!next){ alert(hrT('المسير مقفل ولا يمكن تغييره','Run is locked and immutable')); return; }
+  var needsApprove=['approved','ready','paid','locked'].includes(next);
+  if(needsApprove&&CU.dept!=='ops'&&!hrCan('hr-payroll','approve')){
+    alert(hrT('هذه الخطوة تحتاج صلاحية اعتماد الرواتب','This step needs payroll approve permission')); return; }
+  if(!needsApprove&&!hrCan('hr-payroll','edit')&&CU.dept!=='ops'){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(!confirm(hrT('نقل مسير '+run.period+' إلى «'+hrLabel(HR3_RUN_STATUS,next)+'»؟',
+      'Move payroll '+run.period+' to "'+hrLabel(HR3_RUN_STATUS,next)+'"?'))) return;
+  run.status=next;
+  run.history=run.history||[];
+  run.history.push({at:hrNow(),by:CU.name,action:next});
+  var financeNote='';
+  if(next==='paid'){
+    // Claim entitlements exactly once, then post ONE finance expense.
+    (run.lines||[]).forEach(function(l){
+      (l.commissionIds||[]).forEach(function(cid){
+        var c=hrById(hr3Commissions(),cid);
+        if(c&&c.status==='approved'){ c.status='paid'; c.paidRunId=run.id; hrTouch(c,false); }
+      });
+      (l.earningIds||[]).forEach(function(eid){
+        var e=hrById(hr3Earnings(),eid);
+        if(e&&e.status==='approved'){ e.status='paid'; e.paidRunId=run.id; e.paidVia='payroll'; hrTouch(e,false); }
+      });
+      (l.advanceInstallmentKeys||[]).forEach(function(key){
+        var parts=key.split(':'), adv=hrById(hr3Advances(),parts[0]);
+        if(!adv) return;
+        var inst=(adv.installments||[]).find(function(i){return i.n===+parts[1];});
+        if(inst&&inst.status==='pending'){ inst.status='deducted'; inst.runId=run.id; }
+        if(hr3AdvanceRemaining(adv)<=0&&adv.status==='approved') adv.status='settled';
+        hrTouch(adv,false);
+      });
+    });
+    var totals=hr3RunTotals(run);
+    var res=hr3PostFinance('fin_hrpay_'+run.id,'salaries',totals.totalCost,
+      hrT('مسير رواتب ','Payroll ')+run.period+' · '+hrT('صافي ','net ')+hr3Money(totals.net)
+      +(totals.gosiEmployer?' + '+hrT('حصة جهة عمل ','employer share ')+hr3Money(totals.gosiEmployer):''),
+      {hrRunId:run.id,period:run.period});
+    run.financePosted=res.posted||res.reason==='exists';
+    financeNote=res.posted?hrT(' · رُحّل للمالية',' · posted to Finance')
+      :(res.reason==='exists'?hrT(' · مرحّل للمالية سابقًا (بدون تكرار)',' · already in Finance (no duplicate)')
+        :hrT(' · لم يُرحّل للمالية: ',' · finance posting skipped: ')+res.reason);
+  }
+  hrTouch(run,false);
+  hrPersist('update','payrollRun',run.id,'',
+    hrT('مسير رواتب ','Payroll ')+run.period+' → '+hrLabel(HR3_RUN_STATUS,next)+financeNote);
+  renderHR();
+}
+function hr3ExportRun(runId){
+  var run=hrById(hr3Runs(),runId); if(!run) return;
+  if(CU.dept!=='ops'&&!hrCan('hr-payroll','export')){
+    alert(hrT('ليس لديك صلاحية تصدير','No export permission')); return; }
+  var rows=[['Period','Employee','Department','Bank','IBAN','Basic','Allowances','Overtime',
+    'Commissions','Trainer Earnings','Manual Add','Deductions','Net']];
+  (run.lines||[]).forEach(function(l){
+    var profile=l.profileId?hrById(hr3Profiles(),l.profileId):null;
+    rows.push([run.period,l.personName,l.departmentName,l.bankName,
+      profile?(profile.iban||''):l.ibanMasked,
+      l.basic,l.allowances,l.overtimeAmount,l.commissions,l.trainerEarnings,l.manualAdd,
+      hr3Round(l.absenceDeduction+l.lateDeduction+l.gosiEmployee+l.otherDeduction
+        +l.advanceDeduction+l.manualDeduct),l.net]);
+  });
+  var csv='\ufeff'+rows.map(function(r){return r.map(function(c){
+    return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='TrainFlow_Payroll_'+run.period+'.csv'; a.click(); URL.revokeObjectURL(a.href);
+  hrPersist('export','payrollRun',run.id,'',
+    hrT('تصدير مسير رواتب (IBAN كامل) ','Payroll export (full IBAN) ')+run.period);
+  renderHR();
+}
+function hr3PayslipHtml(run,line){
+  function row(label,val,neg){
+    return '<tr><td style="padding:6px 10px;border-bottom:1px solid #ddd">'+hrEsc(label)
+      +'</td><td style="padding:6px 10px;border-bottom:1px solid #ddd;text-align:left" dir="ltr">'
+      +(neg?'−':'')+hr3Money(val)+'</td></tr>';
+  }
+  return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>'
+    +hrT('قسيمة راتب','Payslip')+' '+hrEsc(run.period)+'</title></head>'
+    +'<body style="font-family:sans-serif;padding:28px;color:#111">'
+    +'<h2>'+hrT('قسيمة راتب','Payslip')+' — '+hrEsc(run.period)+'</h2>'
+    +'<p><b>'+hrEsc(line.personName)+'</b> · '+hrEsc(line.departmentName||'')
+    +' · '+hrT('البنك: ','Bank: ')+hrEsc(line.bankName||'—')
+    +' · IBAN '+hrEsc(line.ibanMasked||'—')+'</p>'
+    +'<table style="border-collapse:collapse;min-width:420px">'
+    +row(hrT('الراتب الأساسي','Basic salary'),line.basic)
+    +row(hrT('البدلات','Allowances'),line.allowances)
+    +(line.overtimeAmount?row(hrT('ساعات إضافية','Overtime')+' ('+line.overtimeHours+'h)',line.overtimeAmount):'')
+    +(line.commissions?row(hrT('عمولات','Commissions'),line.commissions):'')
+    +(line.trainerEarnings?row(hrT('مستحقات تدريب','Trainer earnings'),line.trainerEarnings):'')
+    +(line.manualAdd?row(hrT('إضافات أخرى','Other additions')+(line.manualNote?' — '+line.manualNote:''),line.manualAdd):'')
+    +(line.absenceDeduction?row(hrT('خصم غياب/إجازة بدون راتب','Absence/unpaid-leave deduction')
+      +' ('+(line.absenceDays+line.unpaidLeaveDays)+'d)',line.absenceDeduction,true):'')
+    +(line.lateDeduction?row(hrT('خصم تأخير','Late deduction'),line.lateDeduction,true):'')
+    +(line.gosiEmployee?row(hrT('استقطاع تأمينات','Insurance deduction'),line.gosiEmployee,true):'')
+    +(line.otherDeduction?row(hrT('استقطاعات أخرى','Other deductions'),line.otherDeduction,true):'')
+    +(line.advanceDeduction?row(hrT('قسط سلفة','Advance installment'),line.advanceDeduction,true):'')
+    +(line.manualDeduct?row(hrT('خصم يدوي/تسوية','Manual deduction/adjustment'),line.manualDeduct,true):'')
+    +'<tr><td style="padding:8px 10px;font-weight:800">'+hrT('الصافي','Net pay')
+    +'</td><td style="padding:8px 10px;font-weight:800;text-align:left" dir="ltr">'+hr3Money(line.net)+'</td></tr>'
+    +'</table><p style="color:#666;font-size:12px">TrainFlow CRM · '
+    +hrT('حالة المسير: ','Run status: ')+hrEsc(hrLabel(HR3_RUN_STATUS,run.status))+'</p>'
+    +'<button onclick="window.print()" style="padding:10px 22px;cursor:pointer">🖨️ '
+    +hrT('طباعة / حفظ PDF','Print / save PDF')+'</button></body></html>';
+}
+function hr3PrintPayslip(runId,personId){
+  var run=hrById(hr3Runs(),runId); if(!run) return;
+  var line=(run.lines||[]).find(function(l){return l.personId===personId;}); if(!line) return;
+  if(!hr3CanSeeSalary(personId)){ alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var w=window.open('','_blank','width=800,height=700,scrollbars=yes');
+  if(!w){ alert(hrT('اسمح بالنوافذ المنبثقة لطباعة القسيمة','Allow pop-ups to print the payslip')); return; }
+  w.document.open(); w.document.write(hr3PayslipHtml(run,line)); w.document.close();
+}
+
+// ── Payroll render ──
+function hr3RenderPayroll(){
+  var canAdd=hrCan('hr-payroll','add'), canEdit=hrCan('hr-payroll','edit');
+  var people=hrPeople().filter(function(p){return p.status==='active';});
+  var s=hr3Settings();
+  var html='<div class="card"><div class="section-title">⚙️ '+hrT('إعدادات الرواتب','Payroll settings')+'</div>'
+    +'<div style="color:#C7D3E4;font-size:13px">'
+    +hrT('اليومية = الإجمالي ÷ ','Daily rate = gross ÷ ')+s.dailyRateDivisor
+    +' · '+hrT('الإضافي ×','Overtime ×')+s.overtimeMultiplier
+    +' · '+hrT('خصم الغياب: ','Absence deduction: ')+(s.absenceDeduct?hrT('نعم','yes'):hrT('لا','no'))
+    +' · '+hrT('خصم التأخير ×','Late factor ×')+s.lateDeductFactor
+    +' · '+hrT('اعتماد تغيير البنك: ','Bank-change approval: ')+(s.bankChangeApproval?hrT('مطلوب','required'):hrT('غير مطلوب','not required'))
+    +'</div><div style="color:#6A85A5;font-size:11px;margin-top:4px">'
+    +hrT('قيم سياسة قابلة للتعديل — ليست إقرارًا قانونيًا (لا تقديم تأمينات/حماية أجور من النظام).',
+         'Editable policy values — not a legal filing (no GOSI/WPS submission from the app).')+'</div>'
+    +(canEdit?'<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="hr3SettingsForm()">'
+      +hrT('تعديل الإعدادات','Edit settings')+'</button></div>':'')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">💰 '+hrT('ملفات الرواتب','Salary profiles')+'</div>'
+    +(canAdd?'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3ProfileForm(\'\')">+ '
+      +hrT('ملف راتب','Salary profile')+'</button></div>':'')
+    +'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')+'</th><th>'+hrT('القسم','Department')
+    +'</th><th>'+hrT('أساسي','Basic')+'</th><th>'+hrT('بدلات','Allowances')+'</th><th>'+hrT('إجمالي','Gross')
+    +'</th><th>'+hrT('البنك / IBAN','Bank / IBAN')+'</th><th>'+hrT('سريان','Effective')+'</th><th></th></tr></thead><tbody>'
+    +people.map(function(p){
+      var prof=hr3ProfileFor(p.id);
+      if(!prof) return '<tr><td>'+hrEsc(p.name)+'</td><td>'+hrEsc(hrDeptName(p.departmentId))
+        +'</td><td colspan="5" style="color:#6A85A5">'+hrT('لا ملف راتب بعد','No salary profile yet')
+        +'</td><td>'+(canAdd?'<button class="btn btn-ghost btn-sm" onclick="hr3ProfileForm(\''+p.id+'\')">+ '
+          +hrT('إضافة','Add')+'</button>':'')+'</td></tr>';
+      return '<tr><td>'+hrEsc(p.name)
+        +(prof.pendingBank?' <span class="pill" style="background:rgba(230,126,34,.15);color:#E67E22">'
+          +hrT('تغيير بنكي معلق','Bank change pending')+'</span>':'')
+        +'</td><td>'+hrEsc(hrDeptName(p.departmentId))+'</td><td>'+hr3Money(prof.basic)
+        +'</td><td>'+hr3Money(hr3AllowancesTotal(prof))+'</td><td><b>'+hr3Money(hr3Gross(prof))+'</b>'
+        +'</td><td>'+hrEsc(prof.bankName||'—')+'<br><span dir="ltr" style="color:#6A85A5">'
+        +hrEsc(hrMask(prof.iban))+'</span></td><td>'+hrEsc(prof.effectiveDate||'')+'</td>'
+        +'<td style="white-space:nowrap">'
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr3ProfileForm(\''+p.id+'\')">✏️</button> ':'')
+        +'<button class="btn btn-ghost btn-sm" onclick="hr3ProfileHistory(\''+p.id+'\')">🕘</button> '
+        +'<button class="btn btn-ghost btn-sm" onclick="hr3RevealIban(\''+prof.id+'\')">👁 IBAN</button>'
+        +(prof.pendingBank&&(CU.dept==='ops'||hrCan('hr-payroll','approve'))
+          ?' <button class="btn btn-teal btn-sm" onclick="hr3DecideBank(\''+prof.id+'\',true)">✔ '
+            +hrT('اعتماد البنك','Approve bank')+'</button>'
+            +' <button class="btn btn-ghost btn-sm" onclick="hr3DecideBank(\''+prof.id+'\',false)">✕</button>':'')
+        +'</td></tr>';
+    }).join('')
+    +'</tbody></table></div></div>';
+  // Runs
+  var runs=hr3Runs().filter(function(r){return r.status!=='archived';})
+    .sort(function(a,b){return b.period.localeCompare(a.period);});
+  if(!_hr3State.runId&&runs.length) _hr3State.runId=runs[0].id;
+  var run=hrById(hr3Runs(),_hr3State.runId);
+  html+='<div class="card"><div class="section-title">🧮 '+hrT('مسير الرواتب الشهري','Monthly payroll runs')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px">'
+    +hrField('hr3-run-period',hrT('الشهر (YYYY-MM)','Month (YYYY-MM)'),
+      '<input class="fc" id="hr3-run-period" value="'+hrEsc(_hr3State.period||hr3PeriodNow())+'">')
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr3GenerateRun(document.getElementById(\'hr3-run-period\').value)">'
+      +hrT('إنشاء مسير','Generate run')+'</button>':'')
+    +runs.map(function(r){
+      return '<button class="btn btn-ghost btn-sm" onclick="_hr3State.runId=\''+r.id+'\';renderHR()">'
+        +hrEsc(r.period)+' · '+hrEsc(hrLabel(HR3_RUN_STATUS,r.status))+'</button>';
+    }).join('')
+    +'</div>';
+  if(!run) html+=hrEmpty(hrT('لا مسير رواتب بعد. أنشئ مسير الشهر لتوليد الأسطر من ملفات الرواتب والحضور والسلف والعمولات ومستحقات المدربين.',
+    'No payroll run yet. Generate a month to build lines from profiles, attendance, advances, commissions and trainer earnings.'));
+  else {
+    var totals=hr3RunTotals(run);
+    var next=HR3_RUN_FLOW[run.status];
+    html+='<div class="kpi-grid">'
+      +hrKpi(hrT('الشهر','Period'),run.period)
+      +hrKpi(hrT('الحالة','Status'),hrLabel(HR3_RUN_STATUS,run.status),'#C9A84C')
+      +hrKpi(hrT('عدد الأسطر','Lines'),(run.lines||[]).length)
+      +hrKpi(hrT('إجمالي الصافي','Total net'),hr3Money(totals.net),'#1A8A5A')
+      +hrKpi(hrT('حصة جهة العمل','Employer share'),hr3Money(totals.gosiEmployer),'#E67E22')
+      +hrKpi(hrT('إجمالي التكلفة','Total cost'),hr3Money(totals.totalCost),'#C9A84C')
+      +'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+      +(run.status==='draft'&&canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr3RecalcRun(hrById(hr3Runs(),\''+run.id+'\'))">↻ '
+        +hrT('إعادة احتساب','Recalculate')+'</button>':'')
+      +(next?'<button class="btn btn-teal btn-sm" onclick="hr3TransitionRun(\''+run.id+'\')">'
+        +hrT('نقل إلى: ','Move to: ')+hrEsc(hrLabel(HR3_RUN_STATUS,next))+'</button>':'')
+      +(hrCan('hr-payroll','export')||CU.dept==='ops'
+        ?'<button class="btn btn-ghost btn-sm" onclick="hr3ExportRun(\''+run.id+'\')">⬇ '
+          +hrT('تصدير بنكي CSV','Bank CSV export')+'</button>':'')
+      +'</div>'
+      +'<div style="color:#6A85A5;font-size:12px;margin-bottom:8px">'
+      +hrT('الصافي حسب القسم: ','Net by department: ')
+      +Object.keys(totals.byDept).map(function(d){return hrEsc(d)+' '+hr3Money(totals.byDept[d]);}).join(' · ')
+      +(run.financePosted?' · '+hrT('مرحّل للمالية ✔','Posted to Finance ✔'):'')
+      +'</div>'
+      +'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الموظف','Employee')+'</th><th>'+hrT('أساسي','Basic')
+      +'</th><th>'+hrT('بدلات','Allow.')+'</th><th>'+hrT('إضافي','OT')+'</th><th>'+hrT('عمولات','Comm.')
+      +'</th><th>'+hrT('تدريب','Trainer')+'</th><th>'+hrT('خصومات','Deductions')+'</th><th>'+hrT('صافي','Net')
+      +'</th><th></th></tr></thead><tbody>'
+      +(run.lines||[]).map(function(l){
+        var ded=hr3Round(l.absenceDeduction+l.lateDeduction+l.gosiEmployee+l.otherDeduction
+          +l.advanceDeduction+l.manualDeduct);
+        return '<tr><td>'+hrEsc(l.personName)+'<br><span style="color:#6A85A5;font-size:11px">'
+          +hrEsc(l.departmentName||'')+' · IBAN '+hrEsc(l.ibanMasked||'—')+'</span></td>'
+          +'<td>'+hr3Money(l.basic)+'</td><td>'+hr3Money(l.allowances)+'</td>'
+          +'<td>'+hr3Money(l.overtimeAmount)+(l.overtimeHours?' ('+l.overtimeHours+'h)':'')+'</td>'
+          +'<td>'+hr3Money(l.commissions)+'</td><td>'+hr3Money(l.trainerEarnings)+'</td>'
+          +'<td style="color:#E74C3C">'+hr3Money(ded)
+          +(l.absenceDeduction?'<br><span style="font-size:10px">'+hrT('غياب ','abs ')+hr3Money(l.absenceDeduction)+'</span>':'')
+          +(l.advanceDeduction?'<br><span style="font-size:10px">'+hrT('سلفة ','adv ')+hr3Money(l.advanceDeduction)+'</span>':'')
+          +(l.gosiEmployee?'<br><span style="font-size:10px">'+hrT('تأمينات ','ins ')+hr3Money(l.gosiEmployee)+'</span>':'')
+          +'</td><td><b>'+hr3Money(l.net)+'</b></td>'
+          +'<td style="white-space:nowrap">'
+          +(run.status==='draft'&&canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr3ManualForm(\''+run.id+'\',\''+l.personId+'\')">±</button> ':'')
+          +'<button class="btn btn-ghost btn-sm" onclick="hr3PrintPayslip(\''+run.id+'\',\''+l.personId+'\')">🧾 '
+          +hrT('قسيمة','Payslip')+'</button></td></tr>';
+      }).join('')
+      +'</tbody></table></div>';
+  }
+  html+='</div>';
+  return html;
+}
+
+// ── Entitlements render (commissions + trainer earnings) ──
+function hr3EntRow(kind,rec){
+  var title=kind==='commission'
+    ?hrT('عمولة','Commission')+' '+hrEsc(rec.period||'')
+      +(rec.sourceRef?' · '+hrEsc(rec.sourceRef):'')
+    :hrT('مستحق مدرب','Trainer earning')+' · '+hrEsc(rec.course||'')
+      +' · '+hrEsc(rec.sessionDate||'')+' · '+hrEsc(hrLabel(HR3_RATE_BASIS,rec.basis))
+      +(rec.cancelledSession?' · '+hrT('جلسة ملغاة','cancelled session'):'');
+  return '<div style="padding:9px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    +'<div><b style="color:#F5F7FA">'+hrEsc(hrPersonName(rec.personId))+'</b> · '+title
+    +' · <b>'+hr3Money(rec.amount)+'</b>'
+    +(rec.note?' <span style="color:#6A85A5;font-size:12px">'+hrEsc(rec.note)+'</span>':'')+'</div>'
+    +'<span class="pill" style="background:rgba(201,168,76,.15);color:#C9A84C">'
+    +hrEsc(hrLabel(HR3_ENT_STATUS,rec.status))+'</span></div>'
+    +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+    +(rec.status==='pending'&&(CU.dept==='ops'||hrCan('hr-entitlements','approve'))
+      ?'<button class="btn btn-teal btn-sm" onclick="hr3DecideEntitlement(\''+kind+'\',\''+rec.id+'\',true)">✔ '
+        +hrT('اعتماد','Approve')+'</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="hr3DecideEntitlement(\''+kind+'\',\''+rec.id+'\',false)">✕ '
+        +hrT('رفض','Reject')+'</button>':'')
+    +(kind==='earning'&&rec.status==='approved'&&(CU.dept==='ops'||hrCan('hr-entitlements','approve'))
+      ?'<button class="btn btn-ghost btn-sm" onclick="hr3PayEarningSeparate(\''+rec.id+'\')">'
+        +hrT('صرف منفصل خارج المسير','Pay separately')+'</button>':'')
+    +'</div></div>';
+}
+function hr3RenderEntitlements(){
+  var canAdd=hrCan('hr-entitlements','add'), canEdit=hrCan('hr-entitlements','edit');
+  var rules=hr3CommRules().filter(function(r){return r.status!=='archived';});
+  var comms=hr3Commissions().slice().sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var rates=hr3TrainerRates().filter(function(r){return r.status!=='archived';});
+  var earns=hr3Earnings().slice().sort(function(a,b){return (b.sessionDate||'').localeCompare(a.sessionDate||'');});
+  var commByPerson={};
+  comms.filter(function(c){return c.status==='approved'||c.status==='paid';}).forEach(function(c){
+    commByPerson[c.personId]=hr3Round((commByPerson[c.personId]||0)+(+c.amount||0)); });
+  var html='<div class="card"><div class="section-title">🎯 '+hrT('قواعد العمولات','Commission rules')+'</div>'
+    +(canAdd?'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3CommRuleForm(\'\')">+ '
+      +hrT('قاعدة عمولة','Commission rule')+'</button></div>':'')
+    +(rules.length?rules.map(function(r){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(r.personId?hrPersonName(r.personId):(r.teamName||hrT('عام','General')))+'</b>'
+        +' · '+r.pct+'% '+hrT(r.basis==='collections'?'من التحصيل':'من المبيعات',r.basis==='collections'?'of collections':'of sales')
+        +(r.cap!==null&&r.cap!==undefined?' · '+hrT('سقف ','cap ')+hr3Money(r.cap):'')
+        +(r.min!==null&&r.min!==undefined?' · '+hrT('حد أدنى ','min ')+hr3Money(r.min):'')+'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+        +(r.personId?'<input class="fc" style="width:110px" id="hr3-auto-'+r.id+'" value="'
+          +hrEsc(_hr3State.commPeriod||hr3PeriodNow())+'">'
+          +'<button class="btn btn-ghost btn-sm" onclick="hr3AutoCommission(\''+r.id+'\',document.getElementById(\'hr3-auto-'+r.id+'\').value)">'
+          +hrT('احتساب من الفواتير','Calculate from invoices')+'</button>':'')
+        +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr3CommRuleForm(\''+r.id+'\')">✏️</button>'
+          +'<button class="btn btn-ghost btn-sm" onclick="hr3ArchiveCommRule(\''+r.id+'\')">🗄️</button>':'')
+        +'</div></div>';
+    }).join(''):hrEmpty(hrT('لا قواعد عمولات بعد.','No commission rules yet.')))
+    +'</div>';
+  html+='<div class="card"><div class="section-title">💸 '+hrT('العمولات','Commissions')+'</div>'
+    +(canAdd?'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3CommissionForm()">+ '
+      +hrT('عمولة يدوية','Manual commission')+'</button></div>':'')
+    +(Object.keys(commByPerson).length?'<div style="color:#C7D3E4;font-size:13px;margin-bottom:8px">'
+      +hrT('إجمالي معتمد/مدفوع حسب الشخص: ','Approved/paid by person: ')
+      +Object.keys(commByPerson).map(function(pid){
+          return hrEsc(hrPersonName(pid))+' '+hr3Money(commByPerson[pid]);}).join(' · ')+'</div>':'')
+    +(comms.length?comms.slice(0,200).map(function(c){return hr3EntRow('commission',c);}).join('')
+      :hrEmpty(hrT('لا عمولات بعد.','No commissions yet.')))+'</div>';
+  html+='<div class="card"><div class="section-title">👨‍🏫 '+hrT('قواعد أجر المدربين','Trainer rate rules')+'</div>'
+    +(canAdd?'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3TrainerRateForm(\'\')">+ '
+      +hrT('قاعدة أجر','Rate rule')+'</button></div>':'')
+    +(rates.length?rates.map(function(r){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(hrPersonName(r.personId))+'</b>'
+        +(r.course?' · '+hrEsc(r.course):' · '+hrT('كل الدورات','all courses'))
+        +' · '+hrEsc(hrLabel(HR3_RATE_BASIS,r.basis))+' '+r.amount+'</div>'
+        +(canEdit?'<div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="hr3TrainerRateForm(\''+r.id+'\')">✏️</button>'
+          +'<button class="btn btn-ghost btn-sm" onclick="hr3ArchiveTrainerRate(\''+r.id+'\')">🗄️</button></div>':'')
+        +'</div>';
+    }).join(''):hrEmpty(hrT('لا قواعد أجر مدربين بعد.','No trainer rate rules yet.')))
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🎓 '+hrT('مستحقات المدربين','Trainer earnings')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px">'
+    +hrField('hr3-earn-period',hrT('الشهر (YYYY-MM)','Month (YYYY-MM)'),
+      '<input class="fc" id="hr3-earn-period" value="'+hrEsc(_hr3State.earnPeriod||hr3PeriodNow())+'">')
+    +(canAdd?'<button class="btn btn-teal btn-sm" onclick="hr3GenerateEarnings(document.getElementById(\'hr3-earn-period\').value)">'
+      +hrT('توليد من جلسات الشهر','Generate from month sessions')+'</button>':'')
+    +'</div>'
+    +(earns.length?earns.slice(0,300).map(function(e){return hr3EntRow('earning',e);}).join('')
+      :hrEmpty(hrT('لا مستحقات بعد. أضف قاعدة أجر ثم ولّد من جلسات الشهر.',
+        'No earnings yet. Add a rate rule, then generate from the month sessions.')))
+    +'</div>';
+  return html;
+}
+
+// ── Dashboard + self-service ──
+function hr3DashboardKpis(){
+  if(typeof CU==='undefined'||!CU) return '';
+  if(CU.dept!=='ops'&&!hrCan('hr-payroll','view')) return ''; // never leak totals
+  var period=hr3PeriodNow();
+  var run=hr3Runs().find(function(r){return r.period===period&&r.status!=='archived';});
+  var last=hr3Runs().filter(function(r){return r.status!=='archived';})
+    .sort(function(a,b){return b.period.localeCompare(a.period);})[0];
+  var pendingAdv=hr3Advances().filter(function(a){
+    return a.status==='pending_manager'||a.status==='pending_hr';}).length;
+  var dueEarn=hr3Earnings().filter(function(e){return e.status==='approved';})
+    .reduce(function(a,e){return a+(+e.amount||0);},0);
+  return hrKpi(hrT('مسير الشهر الحالي','Current payroll'),run?hrLabel(HR3_RUN_STATUS,run.status):hrT('لا يوجد','None'),
+      run?'#C9A84C':'#6A85A5',period)
+    +hrKpi(hrT('صافي آخر مسير','Last run net'),last?hr3Money(hr3RunTotals(last).net):'—','#1A8A5A',
+      last?last.period:'')
+    +hrKpi(hrT('سلف بانتظار الاعتماد','Pending advances'),pendingAdv,pendingAdv?'#E67E22':'#1A8A5A')
+    +hrKpi(hrT('مستحقات مدربين مستحقة','Trainer earnings due'),hr3Money(dueEarn),'#C9A84C');
+}
+function hr3SelfSection(me){
+  var slips=[];
+  hr3Runs().filter(function(r){return ['approved','ready','paid','locked'].includes(r.status);})
+    .sort(function(a,b){return b.period.localeCompare(a.period);})
+    .forEach(function(run){
+      var line=(run.lines||[]).find(function(l){return l.personId===me.id;});
+      if(line) slips.push({run:run,line:line});
+    });
+  var myAdv=hr3Advances().filter(function(a){return a.personId===me.id;})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var myComm=hr3Commissions().filter(function(c){return c.personId===me.id;})
+    .sort(function(a,b){return (b.createdAt||'').localeCompare(a.createdAt||'');});
+  var myEarn=hr3Earnings().filter(function(e){return e.personId===me.id;})
+    .sort(function(a,b){return (b.sessionDate||'').localeCompare(a.sessionDate||'');});
+  var html='<div class="card"><div class="section-title">🧾 '+hrT('قسائم راتبي','My payslips')+'</div>'
+    +(slips.length?slips.map(function(x){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<div><b style="color:#F5F7FA">'+hrEsc(x.run.period)+'</b> · '
+        +hrEsc(hrLabel(HR3_RUN_STATUS,x.run.status))+' · '+hrT('الصافي ','net ')
+        +'<b>'+hr3Money(x.line.net)+'</b></div>'
+        +'<button class="btn btn-ghost btn-sm" onclick="hr3PrintPayslip(\''+x.run.id+'\',\''+me.id+'\')">🖨️ '
+        +hrT('عرض / طباعة','View / print')+'</button></div>';
+    }).join(''):'<div style="color:#6A85A5">'+hrT('لا قسائم معتمدة بعد.','No approved payslips yet.')+'</div>')
+    +'</div>';
+  var advInbox=hr3Advances().filter(function(a){
+    return a.personId!==me.id&&hr3CanApproveAdvance(a);});
+  if(advInbox.length){
+    html+='<div class="card"><div class="section-title">✅ '
+      +hrT('سلف بانتظار اعتمادي','Advances awaiting my approval')+' ('+advInbox.length+')</div>'
+      +advInbox.map(function(a){return hr3AdvanceRow(a,true);}).join('')+'</div>';
+  }
+  html+='<div class="card"><div class="section-title">🧾 '+hrT('سلفي','My advances')+'</div>'
+    +'<div style="margin-bottom:10px"><button class="btn btn-teal btn-sm" onclick="hr3AdvanceForm(\''+me.id+'\')">+ '
+    +hrT('طلب سلفة','Request advance')+'</button></div>'
+    +(myAdv.length?myAdv.map(function(a){return hr3AdvanceRow(a,true);}).join('')
+      :'<div style="color:#6A85A5">'+hrT('لا سلف بعد.','No advances yet.')+'</div>')
+    +'</div>';
+  if(myComm.length||myEarn.length){
+    html+='<div class="card"><div class="section-title">🎯 '
+      +hrT('عمولاتي ومستحقاتي','My commissions & earnings')+'</div>'
+      +myComm.map(function(c){return hr3EntRow('commission',c);}).join('')
+      +myEarn.map(function(e){return hr3EntRow('earning',e);}).join('')
+      +'</div>';
+  }
+  return html;
 }
 </script>
 </body>
