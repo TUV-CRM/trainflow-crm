@@ -1782,6 +1782,7 @@ let DB = {
    hrLeaveAdjustments: ls('hrLeaveAdjustments',[]), hrRequests: ls('hrRequests',[]),
    hrSalaryProfiles: ls('hrSalaryProfiles',[]), hrPayrollRuns: ls('hrPayrollRuns',[]), hrAdvances: ls('hrAdvances',[]), hrCommissionRules: ls('hrCommissionRules',[]), hrCommissions: ls('hrCommissions',[]), hrTrainerRates: ls('hrTrainerRates',[]), hrTrainerEarnings: ls('hrTrainerEarnings',[]), hrPayrollSettings: ls('hrPayrollSettings',[]),
    hrJobOpenings: ls('hrJobOpenings',[]), hrCandidates: ls('hrCandidates',[]), hrInterviews: ls('hrInterviews',[]), hrOffers: ls('hrOffers',[]), hrOnboarding: ls('hrOnboarding',[]), hrOffboarding: ls('hrOffboarding',[]), hrAssets: ls('hrAssets',[]), hrAssetHistory: ls('hrAssetHistory',[]), hrOffboardingSettings: ls('hrOffboardingSettings',[]),
+   hrGoals: ls('hrGoals',[]), hrReviewCycles: ls('hrReviewCycles',[]), hrReviews: ls('hrReviews',[]), hrSkills: ls('hrSkills',[]), hrPersonSkills: ls('hrPersonSkills',[]), hrDevPlans: ls('hrDevPlans',[]), hrReportSettings: ls('hrReportSettings',[]),
    trainees: ls('trainees',[{id:'tn1',name:'سعد المطيري',company:'أرامكو',course:'OSHA 30 Hrs. General Industry',phone:'+966502222222',start:'2025-06-01',status:'نشط'},{id:'tn2',name:'نورة العتيبي',company:'سابك',course:'BLS – Saudi Heart Association',phone:'+966503333333',start:'2025-05-15',status:'خريج'},{id:'tn3',name:'محمد الغامدي',company:'NEOM',course:'Fire Watch Training (5 Cards + 1 Certificate)',phone:'+966504444444',start:'2025-06-10',status:'نشط'}]),
 };
 
@@ -1801,6 +1802,7 @@ function saveLocal(){
   ss('hrLeaveAdjustments',DB.hrLeaveAdjustments||[]); ss('hrRequests',DB.hrRequests||[]);
   ss('hrSalaryProfiles',DB.hrSalaryProfiles||[]); ss('hrPayrollRuns',DB.hrPayrollRuns||[]); ss('hrAdvances',DB.hrAdvances||[]); ss('hrCommissionRules',DB.hrCommissionRules||[]); ss('hrCommissions',DB.hrCommissions||[]); ss('hrTrainerRates',DB.hrTrainerRates||[]); ss('hrTrainerEarnings',DB.hrTrainerEarnings||[]); ss('hrPayrollSettings',DB.hrPayrollSettings||[]);
   ss('hrJobOpenings',DB.hrJobOpenings||[]); ss('hrCandidates',DB.hrCandidates||[]); ss('hrInterviews',DB.hrInterviews||[]); ss('hrOffers',DB.hrOffers||[]); ss('hrOnboarding',DB.hrOnboarding||[]); ss('hrOffboarding',DB.hrOffboarding||[]); ss('hrAssets',DB.hrAssets||[]); ss('hrAssetHistory',DB.hrAssetHistory||[]); ss('hrOffboardingSettings',DB.hrOffboardingSettings||[]);
+  ss('hrGoals',DB.hrGoals||[]); ss('hrReviewCycles',DB.hrReviewCycles||[]); ss('hrReviews',DB.hrReviews||[]); ss('hrSkills',DB.hrSkills||[]); ss('hrPersonSkills',DB.hrPersonSkills||[]); ss('hrDevPlans',DB.hrDevPlans||[]); ss('hrReportSettings',DB.hrReportSettings||[]);
 }
 
 // ── Gist sync ──
@@ -1984,6 +1986,13 @@ async function save(){
       hrAssets: mergeArrays(DB.hrAssets||[], remote.hrAssets, []),
       hrAssetHistory: mergeArrays(DB.hrAssetHistory||[], remote.hrAssetHistory, []),
       hrOffboardingSettings: mergeArrays(DB.hrOffboardingSettings||[], remote.hrOffboardingSettings, []),
+      hrGoals: mergeArrays(DB.hrGoals||[], remote.hrGoals, []),
+      hrReviewCycles: mergeArrays(DB.hrReviewCycles||[], remote.hrReviewCycles, []),
+      hrReviews: mergeArrays(DB.hrReviews||[], remote.hrReviews, []),
+      hrSkills: mergeArrays(DB.hrSkills||[], remote.hrSkills, []),
+      hrPersonSkills: mergeArrays(DB.hrPersonSkills||[], remote.hrPersonSkills, []),
+      hrDevPlans: mergeArrays(DB.hrDevPlans||[], remote.hrDevPlans, []),
+      hrReportSettings: mergeArrays(DB.hrReportSettings||[], remote.hrReportSettings, []),
       lastSaved:       new Date().toISOString(),
       savedBy:         CU ? CU.name : 'System'
     };
@@ -2373,7 +2382,7 @@ async function loadFromGist(){
     }
     if(data.traineeProfiles) localStorage.setItem('tf4_trainee_profiles', JSON.stringify(data.traineeProfiles));
     // HR Batch 1 collections: newest-by-updatedAt merge, archive-by-status (no tombstones)
-    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings','hrJobOpenings','hrCandidates','hrInterviews','hrOffers','hrOnboarding','hrOffboarding','hrAssets','hrAssetHistory','hrOffboardingSettings'].forEach(function(k){
+    ['hrPeople','hrDepartments','hrJobTitles','hrContracts','hrDocuments','hrAuditLog','hrSchedules','hrAttendance','hrLeaveTypes','hrLeaveAdjustments','hrRequests','hrSalaryProfiles','hrPayrollRuns','hrAdvances','hrCommissionRules','hrCommissions','hrTrainerRates','hrTrainerEarnings','hrPayrollSettings','hrJobOpenings','hrCandidates','hrInterviews','hrOffers','hrOnboarding','hrOffboarding','hrAssets','hrAssetHistory','hrOffboardingSettings','hrGoals','hrReviewCycles','hrReviews','hrSkills','hrPersonSkills','hrDevPlans','hrReportSettings'].forEach(function(k){
       if(Array.isArray(data[k])){ DB[k]=smartMerge(DB[k]||[], data[k]); ss(k, DB[k]); }
     });
     if(data.sessionTraining){
@@ -2969,8 +2978,8 @@ function buildSidebar(){
       if(ch._cert) return (typeof _certCanView==='function') ? _certCanView() : !!(CU && CU.dept==='ops');   // _64 (+_66: module may load after session restore)
       if(ch.page==='hr' && CU && CU.dept==='ops') return true; // HR Batch 1: ops admin always sees HR
       if(ch.key==='hr-self') return true; // HR Batch 2: self-service for every linked employee (own data only)
-      if((ch.key==='hr-attendance'||ch.key==='hr-requests') && typeof hr2IsManager==='function' && hr2IsManager()) return true; // manager team view
-      if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets'].includes(ch.key))
+      if((ch.key==='hr-attendance'||ch.key==='hr-requests'||ch.key==='hr-performance') && typeof hr2IsManager==='function' && hr2IsManager()) return true; // manager team view
+      if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets','hr-performance','hr-reports'].includes(ch.key))
         return typeof hrCan==='function' && hrCan(ch.key,'view'); // HR Batch 3: explicit grant only
       // Check old page-level permission
       if(!CU.pages.includes(ch.page)) return false;
@@ -20596,6 +20605,7 @@ function collectBackupData(){
     hrLeaveAdjustments: DB.hrLeaveAdjustments || [], hrRequests: DB.hrRequests || [],
     hrSalaryProfiles: DB.hrSalaryProfiles || [], hrPayrollRuns: DB.hrPayrollRuns || [], hrAdvances: DB.hrAdvances || [], hrCommissionRules: DB.hrCommissionRules || [], hrCommissions: DB.hrCommissions || [], hrTrainerRates: DB.hrTrainerRates || [], hrTrainerEarnings: DB.hrTrainerEarnings || [], hrPayrollSettings: DB.hrPayrollSettings || [],
     hrJobOpenings: DB.hrJobOpenings || [], hrCandidates: DB.hrCandidates || [], hrInterviews: DB.hrInterviews || [], hrOffers: DB.hrOffers || [], hrOnboarding: DB.hrOnboarding || [], hrOffboarding: DB.hrOffboarding || [], hrAssets: DB.hrAssets || [], hrAssetHistory: DB.hrAssetHistory || [], hrOffboardingSettings: DB.hrOffboardingSettings || [],
+    hrGoals: DB.hrGoals || [], hrReviewCycles: DB.hrReviewCycles || [], hrReviews: DB.hrReviews || [], hrSkills: DB.hrSkills || [], hrPersonSkills: DB.hrPersonSkills || [], hrDevPlans: DB.hrDevPlans || [], hrReportSettings: DB.hrReportSettings || [],
     backupDate: new Date().toISOString().slice(0,10),
     backupTime: new Date().toISOString(),
     backedUpBy: CU ? CU.name : 'System'
@@ -23196,11 +23206,13 @@ var TF_GUIDE_DATA = {
       {key:'hr-onboarding',label:'التهيئة',icon:'🌱',page:'hr'},
       {key:'hr-offboarding',label:'إنهاء الخدمة وإخلاء الطرف',icon:'🚪',page:'hr'},
       {key:'hr-assets',label:'العهد والأصول',icon:'🎒',page:'hr'},
+      {key:'hr-performance',label:'الأداء والأهداف',icon:'🏆',page:'hr'},
+      {key:'hr-reports',label:'تقارير HR',icon:'📈',page:'hr'},
       {key:'hr-self',label:'طلباتي',icon:'🙋',page:'hr'}
     ]});
   }
   if(typeof PERM_MAP!=='undefined'){
-    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-payroll','الرواتب ومسير الرواتب'],['hr-advances','السلف'],['hr-entitlements','العمولات ومستحقات المدربين'],['hr-recruitment','التوظيف'],['hr-onboarding','التهيئة'],['hr-offboarding','إنهاء الخدمة وإخلاء الطرف'],['hr-assets','العهد والأصول'],['hr-self','طلباتي (خدمة ذاتية)']]
+    [['hr-dashboard','لوحة HR'],['hr-people','الموظفون والمتعاونون'],['hr-org','الأقسام والوظائف'],['hr-contracts','العقود'],['hr-documents','المستندات والاعتمادات'],['hr-attendance','الحضور والدوام'],['hr-leave','الإجازات والأرصدة'],['hr-requests','الطلبات والاعتمادات'],['hr-payroll','الرواتب ومسير الرواتب'],['hr-advances','السلف'],['hr-entitlements','العمولات ومستحقات المدربين'],['hr-recruitment','التوظيف'],['hr-onboarding','التهيئة'],['hr-offboarding','إنهاء الخدمة وإخلاء الطرف'],['hr-assets','العهد والأصول'],['hr-performance','الأداء والأهداف'],['hr-reports','تقارير HR'],['hr-self','طلباتي (خدمة ذاتية)']]
       .forEach(function(p){ PERM_MAP[p[0]]={label:p[1],section:'الموارد البشرية'}; });
   }
   if(typeof ALL_PAGES!=='undefined' && !ALL_PAGES.some(function(p){return p.key==='hr';}))
@@ -23268,7 +23280,7 @@ function hrCan(childKey,action){
   var perms=(typeof getUserPerms==='function')?getUserPerms(CU.id):null;
   // HR Batch 3: salary/payroll children need an EXPLICIT granular grant;
   // a bare 'hr' page grant must never expose salaries or bank data.
-  if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets'].includes(childKey)
+  if(['hr-payroll','hr-advances','hr-entitlements','hr-recruitment','hr-onboarding','hr-offboarding','hr-assets','hr-performance','hr-reports'].includes(childKey)
      && !(perms && perms.pages && perms.pages.length)) return false;
   if(perms && perms.pages && perms.pages.length){
     if(!perms.pages.includes(childKey)) return false;
@@ -23384,7 +23396,7 @@ function hrKpi(label,value,color,sub){
     +(sub?'<div class="kpi-change" style="color:#6A85A5">'+hrEsc(sub)+'</div>':'')+'</div>';
 }
 function hrTabFromChild(){
-  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-payroll':'payroll','hr-advances':'advances','hr-entitlements':'entitlements','hr-recruitment':'recruitment','hr-onboarding':'onboarding','hr-offboarding':'offboarding','hr-assets':'assets','hr-self':'self'};
+  var map={'hr-dashboard':'dashboard','hr-people':'people','hr-org':'org','hr-contracts':'contracts','hr-documents':'documents','hr-attendance':'attendance','hr-leave':'leave','hr-requests':'requests','hr-payroll':'payroll','hr-advances':'advances','hr-entitlements':'entitlements','hr-recruitment':'recruitment','hr-onboarding':'onboarding','hr-offboarding':'offboarding','hr-assets':'assets','hr-performance':'performance','hr-reports':'reports','hr-self':'self'};
   return map[(typeof currentChildKey!=='undefined'?currentChildKey:'')] || _hrState.tab || 'dashboard';
 }
 function hrSetTab(tab){
@@ -23435,6 +23447,8 @@ function renderHR(){
     ['entitlements','🎯',hrT('العمولات ومستحقات المدربين','Commissions & Trainer Earnings')],
     ['recruitment','🧲',hrT('التوظيف','Recruitment')],['onboarding','🌱',hrT('التهيئة','Onboarding')],
     ['offboarding','🚪',hrT('إنهاء الخدمة','Offboarding')],['assets','🎒',hrT('العهد والأصول','Assets & Custody')],
+    ['performance','🏆',hrT('الأداء والأهداف','Performance & Goals')],
+    ['reports','📈',hrT('تقارير HR','HR Reports')],
     ['self','🙋',hrT('طلباتي','My Requests')]];
   var head='<div class="page-header"><div><div class="page-title">🧑‍💼 '+hrT('الموارد البشرية','Human Resources')+'</div>'
     +'<div class="page-sub">'+hrT('ملفات الأشخاص والأقسام والعقود والمستندات والانتهاءات','People, org, contracts, documents and expiries')+'</div></div></div>'
@@ -23458,6 +23472,8 @@ function renderHR(){
   else if(tab==='onboarding') body=hr4RenderOnboarding();
   else if(tab==='offboarding') body=hr4RenderOffboarding();
   else if(tab==='assets') body=hr4RenderAssets();
+  else if(tab==='performance') body=hr5RenderPerformance();
+  else if(tab==='reports') body=hr5RenderReports();
   else if(tab==='self') body=hr2RenderSelf();
   pg.innerHTML=head+body;
 }
@@ -23477,6 +23493,7 @@ function hrRenderDashboard(){
     +(typeof hr2DashboardKpis==='function'?hr2DashboardKpis():'')
     +(typeof hr3DashboardKpis==='function'?hr3DashboardKpis():'')
     +(typeof hr4DashboardKpis==='function'?hr4DashboardKpis():'')
+    +(typeof hr5DashboardKpis==='function'?hr5DashboardKpis():'')
     +'</div>';
   if(!people.length) html+=hrEmpty(hrT('لا توجد ملفات أشخاص بعد. ابدأ بإضافة أول موظف أو متعاون من تبويب «الموظفون والمتعاونون».',
     'No people yet. Add the first employee or collaborator from the People tab.'));
@@ -24010,7 +24027,7 @@ function hr2TeamIds(personId){
 function hr2IsManager(){ var me=hr2MyPerson(); return !!(me && hr2TeamIds(me.id).length); }
 function hr2CanViewTab(tab){
   if(tab==='self') return true;
-  if((tab==='attendance'||tab==='requests') && hr2IsManager()) return true;
+  if((tab==='attendance'||tab==='requests'||tab==='performance') && hr2IsManager()) return true;
   return false;
 }
 // People the current user may see in attendance/requests: HR permission = all,
@@ -24759,6 +24776,7 @@ function hr2RenderSelf(){
     +'</div>';
   if(typeof hr3SelfSection==='function') html+=hr3SelfSection(me);
   if(typeof hr4SelfSection==='function') html+=hr4SelfSection(me);
+  if(typeof hr5SelfSection==='function') html+=hr5SelfSection(me);
   var team=hr2TeamIds(me.id);
   if(team.length){
     var inbox=hr2PendingForMe();
@@ -27431,6 +27449,1372 @@ function hr4SelfSection(me){
       :'<div style="color:#6A85A5">'+hrT('لا عهدة مسلمة لي حاليًا.','No assets assigned to me.')+'</div>')
     +'</div>';
   html+=hr4ApprovalsHtml();
+  return html;
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  HR MODULE — Batch 5: performance & reports (goals/KPIs, review
+//  cycles & reviews, skills matrix, development plans, trainer
+//  utilization, HR reports). Final HR batch (spec §4.10 + §4.13).
+//  Every report shows its definition, active filters, generation
+//  time and source-record counts so figures reconcile to records.
+//  Money in reports: ops or explicit hr-payroll view grant only.
+//  Trainer/session and salesperson matching is by NAME (existing
+//  data model) — documented in report definitions. No automatic
+//  salary linkage from reviews. No hard delete; archive by status.
+// ════════════════════════════════════════════════════════════════════
+var _hr5State={repFrom:'',repTo:'',repDept:'',perfPerson:'',matrixDept:''};
+var HR5_PERIOD={quarter:['ربع سنوي','Quarter'],half:['نصف سنوي','Half year'],
+  year:['سنوي','Year'],custom:['مخصص','Custom']};
+var HR5_GOAL_STATUS={active:['جارٍ','Active'],achieved:['محقق','Achieved'],
+  missed:['غير محقق','Missed'],archived:['مؤرشف','Archived']};
+var HR5_REVIEW_STATUS={draft:['بانتظار التقييم الذاتي','Awaiting self-assessment'],
+  self_done:['بانتظار تقييم المدير','Awaiting manager assessment'],
+  manager_done:['بانتظار اعتماد HR','Awaiting HR approval'],
+  approved:['معتمد','Approved'],acknowledged:['تم إقرار الموظف','Acknowledged'],
+  archived:['مؤرشف','Archived']};
+var HR5_DEV_TYPE={internal:['تدريب داخلي','Internal training'],
+  external:['تدريب خارجي','External training'],mentoring:['إرشاد/توجيه','Mentoring'],
+  certification:['شهادة/اعتماد','Certification'],other:['أخرى','Other']};
+var HR5_DEV_STATUS={planned:['مخططة','Planned'],in_progress:['جارية','In progress'],
+  done:['منجزة','Done'],cancelled:['ملغاة','Cancelled'],archived:['مؤرشفة','Archived']};
+var HR5_DEFAULT_CRITERIA=[
+  {key:'quality',label:'جودة العمل',weight:25},
+  {key:'productivity',label:'الإنتاجية',weight:25},
+  {key:'teamwork',label:'العمل الجماعي',weight:15},
+  {key:'attendance',label:'الالتزام والحضور',weight:15},
+  {key:'initiative',label:'المبادرة والتطوير',weight:20}];
+var HR5_DEFAULT_BANDS=[{min:90,label:'ممتاز'},{min:75,label:'جيد جدًا'},
+  {min:60,label:'جيد'},{min:40,label:'يحتاج تحسين'},{min:0,label:'ضعيف'}];
+
+function hr5Goals(){ return hrArr('hrGoals'); }
+function hr5Cycles(){ return hrArr('hrReviewCycles'); }
+function hr5Reviews(){ return hrArr('hrReviews'); }
+function hr5Skills(){ return hrArr('hrSkills'); }
+function hr5PersonSkills(){ return hrArr('hrPersonSkills'); }
+function hr5DevPlans(){ return hrArr('hrDevPlans'); }
+function hr5Settings(){
+  var arr=hrArr('hrReportSettings');
+  var s=arr.find(function(x){return x.id==='hr_report_settings';});
+  if(!s){ s={id:'hr_report_settings',trainerAvailableHoursMonth:80,
+    goalSelfUpdate:true}; hrTouch(s,true); arr.push(s); }
+  return s;
+}
+function hr5CanSeeMoney(){
+  if(typeof CU==='undefined'||!CU) return false;
+  return CU.dept==='ops'||hrCan('hr-payroll','view');
+}
+function hr5Money(n){ return hr5CanSeeMoney()?hr3Money(n):'••••'; }
+function hr5Round(n){ return Math.round((+n||0)*100)/100; }
+// People visible in performance: explicit grant = all active; manager =
+// self + direct reports; otherwise self only.
+function hr5ScopedPeople(){
+  var active=hrPeople().filter(function(p){return p.status==='active';});
+  if(hrCan('hr-performance','view')) return active;
+  var me=hr2MyPerson(); if(!me) return [];
+  var ids=[me.id].concat(hr2TeamIds(me.id));
+  return active.filter(function(p){return ids.includes(p.id);});
+}
+function hr5CanManagePerson(personId){
+  if(hrCan('hr-performance','edit')) return true;
+  var me=hr2MyPerson();
+  return !!(me && hr2TeamIds(me.id).includes(personId));
+}
+
+// ── Goals / KPIs ──
+function hr5GoalProgress(g){
+  var target=+g.target||0, actual=+g.actual||0;
+  if(!target) return 0;
+  var pct=(g.direction==='lower')
+    ? (actual>0?target/actual*100:0)
+    : actual/target*100;
+  return hr5Round(Math.min(150,Math.max(0,pct)));
+}
+function hr5GoalWeights(personId,periodLabel){
+  var goals=hr5Goals().filter(function(g){
+    return g.scope==='person'&&g.personId===personId
+      &&g.periodLabel===periodLabel&&g.status!=='archived';});
+  var total=goals.reduce(function(a,g){return a+(+g.weight||0);},0);
+  return {total:hr5Round(total),count:goals.length,
+    warning:goals.length>0&&Math.abs(total-100)>0.01};
+}
+function hr5GoalOwnerLabel(g){
+  if(g.scope==='department') return hrDeptName(g.departmentId);
+  if(g.scope==='job') return hrJobName(g.jobTitleId);
+  return hrPersonName(g.personId);
+}
+function hr5GoalForm(id){
+  var g=id?hrById(hr5Goals(),id):{scope:'person',periodType:'quarter',
+    periodLabel:'',weight:'',target:'',actual:0,unit:'',direction:'higher'};
+  if(id&&g.scope==='person'&&!hr5CanManagePerson(g.personId)
+     &&!hrCan('hr-performance','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(!id&&!hrCan('hr-performance','add')&&!hr2IsManager()){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hr5ScopedPeople();
+  var body=hrField('hr5-g-scope',hrT('النطاق','Scope'),hrSelect('hr5-g-scope',
+      ['person','department','job'].map(function(k){
+        return '<option value="'+k+'"'+(g.scope===k?' selected':'')+'>'
+          +hrT({person:'شخص',department:'قسم',job:'وظيفة'}[k],
+               {person:'Person',department:'Department',job:'Job'}[k])+'</option>';
+      }).join('')))
+    +hrField('hr5-g-person',hrT('الشخص','Person'),hrSelect('hr5-g-person',
+      hrOptions(people,g.personId||'',function(p){return p.name;})))
+    +hrField('hr5-g-dept',hrT('القسم','Department'),hrSelect('hr5-g-dept',
+      hrOptions(hrDepts().filter(function(d){return d.status!=='archived';}),
+        g.departmentId||'',function(d){return d.name;})))
+    +hrField('hr5-g-job',hrT('الوظيفة','Job title'),hrSelect('hr5-g-job',
+      hrOptions(hrJobs().filter(function(j){return j.status!=='archived';}),
+        g.jobTitleId||'',function(j){return j.title;})))
+    +hrField('hr5-g-title',hrT('الهدف','Goal'),hrInput('hr5-g-title',g.title),true)
+    +hrField('hr5-g-period',hrT('نوع الفترة','Period type'),
+      hrSelect('hr5-g-period',hrEnumOptions(HR5_PERIOD,g.periodType||'quarter')))
+    +hrField('hr5-g-label',hrT('الفترة (مثال 2026-Q1)','Period label (e.g. 2026-Q1)'),
+      hrInput('hr5-g-label',g.periodLabel))
+    +hrField('hr5-g-from',hrT('من','From'),hrInput('hr5-g-from',g.startDate,'date'))
+    +hrField('hr5-g-to',hrT('إلى','To'),hrInput('hr5-g-to',g.endDate,'date'))
+    +hrField('hr5-g-weight',hrT('الوزن %','Weight %'),
+      hrInput('hr5-g-weight',g.weight,'number','min="0" max="100" step="0.5"'))
+    +hrField('hr5-g-target',hrT('المستهدف','Target'),
+      hrInput('hr5-g-target',g.target,'number','step="0.01"'))
+    +hrField('hr5-g-actual',hrT('المحقق','Actual'),
+      hrInput('hr5-g-actual',g.actual,'number','step="0.01"'))
+    +hrField('hr5-g-unit',hrT('الوحدة','Unit'),hrInput('hr5-g-unit',g.unit))
+    +hrField('hr5-g-dir',hrT('الاتجاه','Direction'),hrSelect('hr5-g-dir',
+      '<option value="higher"'+(g.direction!=='lower'?' selected':'')+'>'
+      +hrT('الأعلى أفضل','Higher is better')+'</option>'
+      +'<option value="lower"'+(g.direction==='lower'?' selected':'')+'>'
+      +hrT('الأقل أفضل','Lower is better')+'</option>'));
+  hrOpenForm(id?hrT('تعديل هدف','Edit goal'):hrT('هدف جديد','New goal'),
+    body,"hr5SaveGoal('"+(id||'')+"')");
+}
+function hr5SaveGoal(id){
+  var scope=hrVal('hr5-g-scope'), title=hrVal('hr5-g-title');
+  var personId=scope==='person'?hrVal('hr5-g-person'):'';
+  if(!title||(scope==='person'&&!personId)){
+    alert(hrT('أدخل الهدف والشخص','Enter goal and person')); return; }
+  if(scope==='person'&&!hr5CanManagePerson(personId)
+     &&!hrCan('hr-performance','add')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var rec=id?hrById(hr5Goals(),id):{id:hrId('hrgoal'),status:'active',
+    selfComment:'',managerComment:''};
+  Object.assign(rec,{scope:scope,personId:personId,
+    departmentId:scope==='department'?hrVal('hr5-g-dept'):'',
+    jobTitleId:scope==='job'?hrVal('hr5-g-job'):'',
+    title:title,periodType:hrVal('hr5-g-period'),
+    periodLabel:hrVal('hr5-g-label'),startDate:hrVal('hr5-g-from'),
+    endDate:hrVal('hr5-g-to'),weight:+hrVal('hr5-g-weight')||0,
+    target:+hrVal('hr5-g-target')||0,actual:+hrVal('hr5-g-actual')||0,
+    unit:hrVal('hr5-g-unit'),direction:hrVal('hr5-g-dir')});
+  if(rec.status==='archived') rec.status='active';
+  hrTouch(rec,!id); if(!id) hr5Goals().push(rec);
+  var warn='';
+  if(scope==='person'){
+    var w=hr5GoalWeights(personId,rec.periodLabel);
+    if(w.warning) warn=' ⚠️ '+hrT('مجموع الأوزان ','Weights total ')+w.total+'%';
+  }
+  hrPersist(id?'update':'create','goal',rec.id,personId,
+    hrT('هدف: ','Goal: ')+title+' ('+hr5GoalOwnerLabel(rec)+')'+warn);
+  hrCloseForm(); renderHR();
+  if(warn) alert(hrT('تنبيه: مجموع أوزان أهداف الفترة = ',
+    'Warning: goal weights for the period total ')+warn.replace(/^.*?(\d)/,'$1'));
+}
+function hr5GoalActualForm(id){
+  var g=hrById(hr5Goals(),id); if(!g) return;
+  var me=hr2MyPerson();
+  var isSelf=me&&g.personId===me.id;
+  if(!isSelf&&!hr5CanManagePerson(g.personId)){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  if(isSelf&&!hr5Settings().goalSelfUpdate&&!hr5CanManagePerson(g.personId)){
+    alert(hrT('تحديث المحقق ذاتيًا غير مفعّل','Self update is disabled')); return; }
+  var body=hrField('hr5-ga-actual',hrT('المحقق','Actual')+' ('+hrEsc(g.unit||'')+')',
+      hrInput('hr5-ga-actual',g.actual,'number','step="0.01"'))
+    +hrField('hr5-ga-comment',hrT('تعليق','Comment'),
+      hrInput('hr5-ga-comment',isSelf?g.selfComment:g.managerComment),true);
+  hrOpenForm(hrT('تحديث تقدم الهدف: ','Update goal progress: ')+g.title,
+    body,"hr5SaveGoalActual('"+id+"')");
+}
+function hr5SaveGoalActual(id){
+  var g=hrById(hr5Goals(),id); if(!g) return;
+  var me=hr2MyPerson(); var isSelf=me&&g.personId===me.id;
+  g.actual=+hrVal('hr5-ga-actual')||0;
+  if(isSelf&&!hr5CanManagePerson(g.personId)) g.selfComment=hrVal('hr5-ga-comment');
+  else g.managerComment=hrVal('hr5-ga-comment');
+  if(hr5GoalProgress(g)>=100) g.status='achieved';
+  else if(g.status==='achieved') g.status='active';
+  hrTouch(g,false);
+  hrPersist('update','goal',g.id,g.personId,
+    hrT('تحديث محقق هدف: ','Goal actual updated: ')+g.title
+    +' = '+g.actual+' ('+hr5GoalProgress(g)+'%)');
+  hrCloseForm(); renderHR();
+}
+function hr5ArchiveGoal(id){
+  var g=hrById(hr5Goals(),id); if(!g) return;
+  if(!confirm(hrT('أرشفة الهدف؟','Archive goal?'))) return;
+  g.status='archived'; hrTouch(g,false);
+  hrPersist('archive','goal',g.id,g.personId,hrT('أرشفة هدف: ','Goal archived: ')+g.title);
+  renderHR();
+}
+function hr5GoalRow(g,canEdit){
+  var pct=hr5GoalProgress(g);
+  var color=pct>=100?'#1A8A5A':pct>=60?'#C9A84C':'#E67E22';
+  return '<tr><td><b>'+hrEsc(g.title)+'</b>'
+    +(g.selfComment?'<div style="color:#6A85A5;font-size:11px">💬 '+hrEsc(g.selfComment)+'</div>':'')
+    +(g.managerComment?'<div style="color:#6A85A5;font-size:11px">👔 '+hrEsc(g.managerComment)+'</div>':'')
+    +'</td><td>'+hrEsc(hr5GoalOwnerLabel(g))+'</td>'
+    +'<td>'+hrEsc(g.periodLabel||'—')+'</td><td>'+(+g.weight||0)+'%</td>'
+    +'<td>'+(+g.actual||0)+' / '+(+g.target||0)+' '+hrEsc(g.unit||'')+'</td>'
+    +'<td><div style="background:#0B1E3D;border-radius:5px;height:10px;min-width:70px">'
+    +'<div style="background:'+color+';height:100%;border-radius:5px;width:'
+    +Math.min(100,pct)+'%"></div></div><span style="color:'+color+'">'+pct+'%</span></td>'
+    +'<td>'+hrEsc(hrLabel(HR5_GOAL_STATUS,g.status))+'</td><td style="white-space:nowrap">'
+    +'<button class="btn btn-ghost btn-sm" onclick="hr5GoalActualForm(\''+g.id+'\')">'
+    +hrT('تقدم','Progress')+'</button> '
+    +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr5GoalForm(\''+g.id+'\')">'
+      +hrT('تعديل','Edit')+'</button> '
+      +'<button class="btn btn-ghost btn-sm" onclick="hr5ArchiveGoal(\''+g.id+'\')">'
+      +hrT('أرشفة','Archive')+'</button>':'')
+    +'</td></tr>';
+}
+
+// ── Review cycles & reviews ──
+function hr5CycleForm(id){
+  if(!hrCan('hr-performance',id?'edit':'add')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var c=id?hrById(hr5Cycles(),id):{name:'',periodLabel:'',status:'draft',
+    criteria:JSON.parse(JSON.stringify(HR5_DEFAULT_CRITERIA)),
+    bands:JSON.parse(JSON.stringify(HR5_DEFAULT_BANDS))};
+  var body=hrField('hr5-c-name',hrT('اسم الدورة','Cycle name'),hrInput('hr5-c-name',c.name),true)
+    +hrField('hr5-c-label',hrT('الفترة','Period label'),hrInput('hr5-c-label',c.periodLabel))
+    +hrField('hr5-c-from',hrT('من','From'),hrInput('hr5-c-from',c.startDate,'date'))
+    +hrField('hr5-c-to',hrT('إلى','To'),hrInput('hr5-c-to',c.endDate,'date'))
+    +hrField('hr5-c-status',hrT('الحالة','Status'),hrSelect('hr5-c-status',
+      ['draft','open','closed'].map(function(k){
+        return '<option value="'+k+'"'+(c.status===k?' selected':'')+'>'
+          +hrT({draft:'مسودة',open:'مفتوحة',closed:'مغلقة'}[k],
+               {draft:'Draft',open:'Open',closed:'Closed'}[k])+'</option>';
+      }).join('')))
+    +(c.criteria||[]).map(function(cr,i){
+      return hrField('hr5-c-cr-'+i,hrT('معيار: ','Criterion: ')+cr.label+' '+hrT('(وزن %)','(weight %)'),
+        hrInput('hr5-c-cr-'+i,cr.weight,'number','min="0" max="100"'));
+    }).join('')
+    +hrField('hr5-c-band-ex',hrT('حد «ممتاز» من','Excellent from'),
+      hrInput('hr5-c-band-ex',(c.bands&&c.bands[0]?c.bands[0].min:90),'number','min="0" max="100"'))
+    +hrField('hr5-c-band-vg',hrT('حد «جيد جدًا» من','Very good from'),
+      hrInput('hr5-c-band-vg',(c.bands&&c.bands[1]?c.bands[1].min:75),'number','min="0" max="100"'))
+    +hrField('hr5-c-band-g',hrT('حد «جيد» من','Good from'),
+      hrInput('hr5-c-band-g',(c.bands&&c.bands[2]?c.bands[2].min:60),'number','min="0" max="100"'));
+  hrOpenForm(id?hrT('تعديل دورة تقييم','Edit review cycle')
+    :hrT('دورة تقييم جديدة','New review cycle'),body,"hr5SaveCycle('"+(id||'')+"')");
+}
+function hr5SaveCycle(id){
+  var name=hrVal('hr5-c-name');
+  if(!name){ alert(hrT('أدخل اسم الدورة','Enter cycle name')); return; }
+  var rec=id?hrById(hr5Cycles(),id):{id:hrId('hrcyc'),
+    criteria:JSON.parse(JSON.stringify(HR5_DEFAULT_CRITERIA)),
+    bands:JSON.parse(JSON.stringify(HR5_DEFAULT_BANDS))};
+  (rec.criteria||[]).forEach(function(cr,i){
+    cr.weight=+hrVal('hr5-c-cr-'+i)||0; });
+  var total=(rec.criteria||[]).reduce(function(a,cr){return a+cr.weight;},0);
+  if(Math.abs(total-100)>0.01){
+    alert(hrT('مجموع أوزان المعايير يجب أن يكون 100% (الحالي '+total+'%)',
+      'Criteria weights must total 100% (now '+total+'%)')); return; }
+  rec.bands=[{min:+hrVal('hr5-c-band-ex')||90,label:'ممتاز'},
+    {min:+hrVal('hr5-c-band-vg')||75,label:'جيد جدًا'},
+    {min:+hrVal('hr5-c-band-g')||60,label:'جيد'},
+    {min:40,label:'يحتاج تحسين'},{min:0,label:'ضعيف'}];
+  Object.assign(rec,{name:name,periodLabel:hrVal('hr5-c-label'),
+    startDate:hrVal('hr5-c-from'),endDate:hrVal('hr5-c-to'),
+    status:hrVal('hr5-c-status')});
+  hrTouch(rec,!id); if(!id) hr5Cycles().push(rec);
+  hrPersist(id?'update':'create','reviewCycle',rec.id,'',
+    hrT('دورة تقييم: ','Review cycle: ')+name);
+  hrCloseForm(); renderHR();
+}
+function hr5ReviewScore(cycle,scores){
+  if(!cycle||!scores) return 0;
+  var total=0;
+  (cycle.criteria||[]).forEach(function(cr){
+    var s=Math.min(5,Math.max(0,+scores[cr.key]||0));
+    total+=s/5*(+cr.weight||0);
+  });
+  return hr5Round(total);
+}
+function hr5BandFor(cycle,score){
+  var bands=(cycle&&cycle.bands&&cycle.bands.length)?cycle.bands:HR5_DEFAULT_BANDS;
+  var sorted=bands.slice().sort(function(a,b){return b.min-a.min;});
+  for(var i=0;i<sorted.length;i++) if(score>=sorted[i].min) return sorted[i].label;
+  return sorted[sorted.length-1].label;
+}
+function hr5CanSeeReview(r){
+  if(hrCan('hr-performance','view')) return true;
+  var me=hr2MyPerson(); if(!me) return false;
+  if(r.managerId===me.id) return true;
+  if(r.personId===me.id)
+    return ['draft','approved','acknowledged'].includes(r.status);
+  return false;
+}
+function hr5ReviewForm(){
+  if(!hrCan('hr-performance','add')&&!hr2IsManager()){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var cycles=hr5Cycles().filter(function(c){return c.status==='open';});
+  if(!cycles.length){ alert(hrT('افتح دورة تقييم أولًا','Open a review cycle first')); return; }
+  var body=hrField('hr5-r-cycle',hrT('الدورة','Cycle'),hrSelect('hr5-r-cycle',
+      hrOptions(cycles,'',function(c){return c.name+' ('+(c.periodLabel||'')+')';})))
+    +hrField('hr5-r-person',hrT('الموظف','Employee'),hrSelect('hr5-r-person',
+      hrOptions(hr5ScopedPeople(),'',function(p){return p.name;})));
+  hrOpenForm(hrT('بدء تقييم','Start review'),body,'hr5SaveReview()');
+}
+function hr5SaveReview(){
+  var cycleId=hrVal('hr5-r-cycle'), personId=hrVal('hr5-r-person');
+  if(!cycleId||!personId){ alert(hrT('اختر الدورة والموظف','Pick cycle and employee')); return; }
+  var dup=hr5Reviews().find(function(r){
+    return r.cycleId===cycleId&&r.personId===personId&&r.status!=='archived';});
+  if(dup){ alert(hrT('يوجد تقييم لهذا الموظف في هذه الدورة بالفعل',
+    'A review already exists for this employee in this cycle')); return; }
+  var person=hrPerson(personId);
+  var rec={id:hrId('hrrev'),cycleId:cycleId,personId:personId,
+    managerId:person?person.managerId||'':'',status:'draft',
+    selfScores:{},managerScores:{},selfComment:'',managerComment:'',
+    strengths:'',developmentAreas:'',finalScore:null,band:''};
+  hrTouch(rec,true); hr5Reviews().push(rec);
+  hrPersist('create','review',rec.id,personId,
+    hrT('بدء تقييم: ','Review started: ')+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hr5ScoreForm(id,who){
+  var r=hrById(hr5Reviews(),id); if(!r) return;
+  var cycle=hrById(hr5Cycles(),r.cycleId); if(!cycle) return;
+  var me=hr2MyPerson();
+  var isSelf=who==='self';
+  if(isSelf&&!(me&&r.personId===me.id)&&!hrCan('hr-performance','edit')){
+    alert(hrT('التقييم الذاتي للموظف نفسه','Self-assessment is by the employee')); return; }
+  if(!isSelf&&!(me&&r.managerId===me.id)&&!hrCan('hr-performance','edit')){
+    alert(hrT('تقييم المدير لمديره المباشر','Manager assessment is by the direct manager')); return; }
+  var scores=isSelf?(r.selfScores||{}):(r.managerScores||{});
+  var body=(cycle.criteria||[]).map(function(cr){
+    return hrField('hr5-s-'+cr.key,cr.label+' ('+cr.weight+'%) '+hrT('من 5','/ 5'),
+      hrInput('hr5-s-'+cr.key,scores[cr.key]==null?'':scores[cr.key],
+        'number','min="0" max="5" step="0.5"'));
+  }).join('')
+    +hrField('hr5-s-comment',hrT('تعليق','Comment'),
+      hrInput('hr5-s-comment',isSelf?r.selfComment:r.managerComment),true)
+    +(isSelf?'':hrField('hr5-s-strengths',hrT('نقاط القوة','Strengths'),
+        hrInput('hr5-s-strengths',r.strengths),true)
+      +hrField('hr5-s-dev',hrT('مجالات التطوير','Development areas'),
+        hrInput('hr5-s-dev',r.developmentAreas),true));
+  hrOpenForm((isSelf?hrT('التقييم الذاتي: ','Self-assessment: ')
+    :hrT('تقييم المدير: ','Manager assessment: '))+hrPersonName(r.personId),
+    body,"hr5SaveScores('"+id+"','"+who+"')");
+}
+function hr5SaveScores(id,who){
+  var r=hrById(hr5Reviews(),id); if(!r) return;
+  var cycle=hrById(hr5Cycles(),r.cycleId); if(!cycle) return;
+  var scores={}, missing=false;
+  (cycle.criteria||[]).forEach(function(cr){
+    var v=hrVal('hr5-s-'+cr.key);
+    if(v==='') missing=true;
+    scores[cr.key]=Math.min(5,Math.max(0,+v||0));
+  });
+  if(missing){ alert(hrT('قيّم كل المعايير','Score every criterion')); return; }
+  if(who==='self'){
+    r.selfScores=scores; r.selfComment=hrVal('hr5-s-comment');
+    r.selfScore=hr5ReviewScore(cycle,scores);
+    if(r.status==='draft') r.status='self_done';
+  }else{
+    r.managerScores=scores; r.managerComment=hrVal('hr5-s-comment');
+    r.strengths=hrVal('hr5-s-strengths');
+    r.developmentAreas=hrVal('hr5-s-dev');
+    r.finalScore=hr5ReviewScore(cycle,scores);
+    r.band=hr5BandFor(cycle,r.finalScore);
+    if(['draft','self_done'].includes(r.status)) r.status='manager_done';
+  }
+  hrTouch(r,false);
+  hrPersist('update','review',r.id,r.personId,
+    (who==='self'?hrT('تقييم ذاتي: ','Self-assessment: ')
+      :hrT('تقييم مدير: ','Manager assessment: '))+hrPersonName(r.personId)
+    +(r.finalScore!=null&&who!=='self'?' = '+r.finalScore+' ('+r.band+')':''));
+  hrCloseForm(); renderHR();
+}
+function hr5ReviewTransition(id,to){
+  var r=hrById(hr5Reviews(),id); if(!r) return;
+  var me=hr2MyPerson();
+  if(to==='approved'){
+    if(r.status!=='manager_done'){
+      alert(hrT('لا يمكن الاعتماد قبل تقييم المدير','Manager assessment required first')); return; }
+    if(!hrCan('hr-performance','approve')){
+      alert(hrT('ليس لديك صلاحية اعتماد','No approve permission')); return; }
+  }
+  if(to==='acknowledged'){
+    if(r.status!=='approved'){
+      alert(hrT('الإقرار بعد الاعتماد فقط','Acknowledgement after approval only')); return; }
+    if(!(me&&r.personId===me.id)){
+      alert(hrT('الإقرار من الموظف نفسه','Acknowledgement is by the employee')); return; }
+    r.ackAt=hrNow();
+  }
+  if(to==='archived'&&!hrCan('hr-performance','edit')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  r.status=to; hrTouch(r,false);
+  hrPersist(to==='approved'?'approve':'update','review',r.id,r.personId,
+    hrT('حالة التقييم: ','Review status: ')+hrPersonName(r.personId)
+    +' → '+hrLabel(HR5_REVIEW_STATUS,to));
+  renderHR();
+}
+function hr5ReviewRow(r){
+  var cycle=hrById(hr5Cycles(),r.cycleId);
+  var me=hr2MyPerson();
+  var canSelf=r.status==='draft'&&((me&&r.personId===me.id)||hrCan('hr-performance','edit'));
+  var canMgr=['draft','self_done'].includes(r.status)
+    &&((me&&r.managerId===me.id)||hrCan('hr-performance','edit'));
+  return '<tr><td><b>'+hrEsc(hrPersonName(r.personId))+'</b>'
+    +(r.strengths?'<div style="color:#6A85A5;font-size:11px">💪 '+hrEsc(r.strengths)+'</div>':'')
+    +(r.developmentAreas?'<div style="color:#6A85A5;font-size:11px">🌱 '+hrEsc(r.developmentAreas)+'</div>':'')
+    +'</td><td>'+hrEsc(cycle?cycle.name:'—')+'</td>'
+    +'<td>'+hrEsc(hrPersonName(r.managerId))+'</td>'
+    +'<td>'+(r.selfScore==null?'—':r.selfScore)+'</td>'
+    +'<td>'+(r.finalScore==null?'—':'<b>'+r.finalScore+'</b> ('+hrEsc(r.band||'')+')')+'</td>'
+    +'<td>'+hrEsc(hrLabel(HR5_REVIEW_STATUS,r.status))+'</td>'
+    +'<td style="white-space:nowrap">'
+    +(canSelf?'<button class="btn btn-ghost btn-sm" onclick="hr5ScoreForm(\''+r.id+'\',\'self\')">'
+      +hrT('تقييم ذاتي','Self')+'</button> ':'')
+    +(canMgr?'<button class="btn btn-ghost btn-sm" onclick="hr5ScoreForm(\''+r.id+'\',\'manager\')">'
+      +hrT('تقييم مدير','Manager')+'</button> ':'')
+    +(r.status==='manager_done'&&hrCan('hr-performance','approve')
+      ?'<button class="btn btn-green btn-sm" onclick="hr5ReviewTransition(\''+r.id+'\',\'approved\')">✅ '
+        +hrT('اعتماد','Approve')+'</button> ':'')
+    +(r.status==='approved'&&me&&r.personId===me.id
+      ?'<button class="btn btn-teal btn-sm" onclick="hr5ReviewTransition(\''+r.id+'\',\'acknowledged\')">'
+        +hrT('إقرار بالاطلاع','Acknowledge')+'</button> ':'')
+    +(hrCan('hr-performance','edit')&&r.status!=='archived'
+      ?'<button class="btn btn-ghost btn-sm" onclick="hr5ReviewTransition(\''+r.id+'\',\'archived\')">'
+        +hrT('أرشفة','Archive')+'</button>':'')
+    +'</td></tr>';
+}
+
+// ── Skills & certifications matrix ──
+function hr5SkillForm(id){
+  if(!hrCan('hr-performance',id?'edit':'add')){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var s=id?hrById(hr5Skills(),id):{name:'',category:'',requiredFor:[]};
+  var req=(s.requiredFor&&s.requiredFor[0])||{};
+  var body=hrField('hr5-sk-name',hrT('المهارة/الاعتماد','Skill / certification'),
+      hrInput('hr5-sk-name',s.name),true)
+    +hrField('hr5-sk-cat',hrT('التصنيف','Category'),hrInput('hr5-sk-cat',s.category))
+    +hrField('hr5-sk-job',hrT('مطلوبة لوظيفة','Required for job'),
+      hrSelect('hr5-sk-job',hrOptions(
+        hrJobs().filter(function(j){return j.status!=='archived';}),
+        req.jobTitleId||'',function(j){return j.title;},
+        hrT('— غير مطلوبة لوظيفة محددة —','— Not job-required —'))))
+    +hrField('hr5-sk-level',hrT('المستوى المطلوب (1-5)','Required level (1-5)'),
+      hrInput('hr5-sk-level',req.level||3,'number','min="1" max="5"'));
+  hrOpenForm(id?hrT('تعديل مهارة','Edit skill'):hrT('مهارة جديدة','New skill'),
+    body,"hr5SaveSkill('"+(id||'')+"')");
+}
+function hr5SaveSkill(id){
+  var name=hrVal('hr5-sk-name');
+  if(!name){ alert(hrT('أدخل اسم المهارة','Enter skill name')); return; }
+  var jobId=hrVal('hr5-sk-job');
+  var rec=id?hrById(hr5Skills(),id):{id:hrId('hrskill'),status:'active',requiredFor:[]};
+  rec.name=name; rec.category=hrVal('hr5-sk-cat');
+  rec.requiredFor=jobId?[{jobTitleId:jobId,
+    level:Math.min(5,Math.max(1,+hrVal('hr5-sk-level')||3))}]:[];
+  hrTouch(rec,!id); if(!id) hr5Skills().push(rec);
+  hrPersist(id?'update':'create','skill',rec.id,'',
+    hrT('مهارة: ','Skill: ')+name);
+  hrCloseForm(); renderHR();
+}
+function hr5PersonSkillForm(personId){
+  if(!hrCan('hr-performance','add')&&!hr5CanManagePerson(personId)){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var skills=hr5Skills().filter(function(s){return s.status!=='archived';});
+  if(!skills.length){ alert(hrT('أضف مهارة للكتالوج أولًا','Add a catalog skill first')); return; }
+  var docs=hrDocs().filter(function(d){
+    return d.personId===personId&&d.status!=='archived';});
+  var body=hrField('hr5-ps-skill',hrT('المهارة','Skill'),
+      hrSelect('hr5-ps-skill',hrOptions(skills,'',function(s){return s.name;})))
+    +hrField('hr5-ps-level',hrT('المستوى (1-5)','Level (1-5)'),
+      hrInput('hr5-ps-level',3,'number','min="1" max="5"'))
+    +hrField('hr5-ps-expiry',hrT('تاريخ الانتهاء','Expiry date'),
+      hrInput('hr5-ps-expiry','','date'))
+    +hrField('hr5-ps-doc',hrT('مستند مرتبط','Linked document'),
+      hrSelect('hr5-ps-doc',hrOptions(docs,'',function(d){
+        return (d.title||hrLabel(HR_DOC_TYPES,d.type))
+          +(d.expiryDate?' ('+d.expiryDate+')':'');},
+        hrT('— بدون —','— None —'))))
+    +hrField('hr5-ps-note',hrT('ملاحظة','Note'),hrInput('hr5-ps-note',''),true);
+  hrOpenForm(hrT('مهارة لـ ','Skill for ')+hrPersonName(personId),
+    body,"hr5SavePersonSkill('"+personId+"')");
+}
+function hr5SavePersonSkill(personId){
+  var skillId=hrVal('hr5-ps-skill');
+  if(!skillId) return;
+  var docId=hrVal('hr5-ps-doc');
+  var doc=docId?hrById(hrDocs(),docId):null;
+  var expiry=hrVal('hr5-ps-expiry')||(doc?doc.expiryDate||'':'');
+  var rec=hr5PersonSkills().find(function(x){
+    return x.personId===personId&&x.skillId===skillId&&x.status!=='archived';});
+  var isNew=!rec;
+  if(isNew){ rec={id:hrId('hrpsk'),personId:personId,skillId:skillId,status:'active'}; }
+  Object.assign(rec,{level:Math.min(5,Math.max(1,+hrVal('hr5-ps-level')||1)),
+    expiryDate:expiry,documentId:docId,note:hrVal('hr5-ps-note')});
+  hrTouch(rec,isNew); if(isNew) hr5PersonSkills().push(rec);
+  var skill=hrById(hr5Skills(),skillId);
+  hrPersist(isNew?'create':'update','personSkill',rec.id,personId,
+    hrT('مهارة ','Skill ')+(skill?skill.name:'')+' — '+hrPersonName(personId)
+    +' '+hrT('مستوى','level')+' '+rec.level);
+  hrCloseForm(); renderHR();
+}
+function hr5SkillGaps(person){
+  if(!person||!person.jobTitleId) return [];
+  var mine={};
+  hr5PersonSkills().filter(function(x){
+    return x.personId===person.id&&x.status!=='archived';})
+    .forEach(function(x){ mine[x.skillId]=x; });
+  var gaps=[];
+  hr5Skills().filter(function(s){return s.status!=='archived';}).forEach(function(s){
+    (s.requiredFor||[]).filter(function(r){
+      return r.jobTitleId===person.jobTitleId;}).forEach(function(r){
+      var have=mine[s.id];
+      var expired=have&&have.expiryDate&&hrDaysUntil(have.expiryDate)<0;
+      if(!have||(+have.level||0)<(+r.level||0)||expired)
+        gaps.push({skill:s,required:+r.level||0,
+          have:have?+have.level||0:0,expired:!!expired});
+    });
+  });
+  return gaps;
+}
+function hr5ExpiringSkills(days){
+  return hr5PersonSkills().filter(function(x){
+    if(x.status==='archived'||!x.expiryDate) return false;
+    var d=hrDaysUntil(x.expiryDate);
+    return d!==null&&d<=days;
+  }).sort(function(a,b){
+    return hrDaysUntil(a.expiryDate)-hrDaysUntil(b.expiryDate);});
+}
+
+// ── Development plans ──
+function hr5DevForm(id,personId){
+  var d=id?hrById(hr5DevPlans(),id):{personId:personId||'',title:'',
+    actionType:'internal',status:'planned',cost:''};
+  if(!hrCan('hr-performance',id?'edit':'add')
+     &&!hr5CanManagePerson(d.personId)){
+    alert(hrT('ليس لديك صلاحية','No permission')); return; }
+  var people=hr5ScopedPeople();
+  var body=hrField('hr5-d-person',hrT('الشخص','Person'),
+      hrSelect('hr5-d-person',hrOptions(people,d.personId||'',
+        function(p){return p.name;})))
+    +hrField('hr5-d-title',hrT('إجراء التطوير','Development action'),
+      hrInput('hr5-d-title',d.title),true)
+    +hrField('hr5-d-type',hrT('النوع','Type'),
+      hrSelect('hr5-d-type',hrEnumOptions(HR5_DEV_TYPE,d.actionType||'internal')))
+    +hrField('hr5-d-owner',hrT('المسؤول','Owner'),
+      hrSelect('hr5-d-owner',hrOptions(people,d.ownerId||'',
+        function(p){return p.name;},hrT('— بدون —','— None —'))))
+    +hrField('hr5-d-due',hrT('الاستحقاق','Due date'),
+      hrInput('hr5-d-due',d.dueDate,'date'))
+    +hrField('hr5-d-cost',hrT('التكلفة','Cost'),
+      hrInput('hr5-d-cost',d.cost,'number','min="0" step="0.01"'))
+    +hrField('hr5-d-status',hrT('الحالة','Status'),
+      hrSelect('hr5-d-status',hrEnumOptions(HR5_DEV_STATUS,d.status||'planned')))
+    +hrField('hr5-d-outcome',hrT('النتيجة','Outcome'),
+      hrInput('hr5-d-outcome',d.outcome),true);
+  hrOpenForm(id?hrT('تعديل خطة تطوير','Edit development plan')
+    :hrT('خطة تطوير جديدة','New development plan'),body,"hr5SaveDev('"+(id||'')+"')");
+}
+function hr5SaveDev(id){
+  var personId=hrVal('hr5-d-person'), title=hrVal('hr5-d-title');
+  if(!personId||!title){
+    alert(hrT('اختر الشخص والإجراء','Pick person and action')); return; }
+  var rec=id?hrById(hr5DevPlans(),id):{id:hrId('hrdev')};
+  Object.assign(rec,{personId:personId,title:title,
+    actionType:hrVal('hr5-d-type'),ownerId:hrVal('hr5-d-owner'),
+    dueDate:hrVal('hr5-d-due'),cost:+hrVal('hr5-d-cost')||0,
+    status:hrVal('hr5-d-status'),outcome:hrVal('hr5-d-outcome')});
+  hrTouch(rec,!id); if(!id) hr5DevPlans().push(rec);
+  hrPersist(id?'update':'create','devPlan',rec.id,personId,
+    hrT('خطة تطوير: ','Development plan: ')+title+' — '+hrPersonName(personId));
+  hrCloseForm(); renderHR();
+}
+function hr5DevOverdue(d){
+  return d.dueDate&&d.dueDate<hrToday()
+    &&['planned','in_progress'].includes(d.status);
+}
+function hr5DevRow(d,canEdit){
+  var overdue=hr5DevOverdue(d);
+  return '<tr><td><b>'+hrEsc(d.title)+'</b>'
+    +(d.outcome?'<div style="color:#6A85A5;font-size:11px">✅ '+hrEsc(d.outcome)+'</div>':'')
+    +'</td><td>'+hrEsc(hrPersonName(d.personId))+'</td>'
+    +'<td>'+hrEsc(hrLabel(HR5_DEV_TYPE,d.actionType))+'</td>'
+    +'<td>'+hrEsc(hrPersonName(d.ownerId))+'</td>'
+    +'<td style="color:'+(overdue?'#E74C3C':'inherit')+'">'+hrEsc(d.dueDate||'—')
+    +(overdue?' ⚠️':'')+'</td>'
+    +'<td>'+hr5Money(d.cost)+'</td>'
+    +'<td>'+hrEsc(hrLabel(HR5_DEV_STATUS,d.status))+'</td><td>'
+    +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr5DevForm(\''+d.id+'\')">'
+      +hrT('تعديل','Edit')+'</button>':'')+'</td></tr>';
+}
+
+// ── Report aggregations (pure; reconcile to source records) ──
+function hr5InRange(dateStr,from,to){
+  if(!dateStr) return false;
+  if(from&&dateStr<from) return false;
+  if(to&&dateStr>to) return false;
+  return true;
+}
+function hr5CountBy(items,keyFn){
+  var out={};
+  items.forEach(function(it){
+    var k=keyFn(it)||'—'; out[k]=(out[k]||0)+1; });
+  return out;
+}
+function hr5ReportHeadcount(deptId){
+  var people=hrPeople().filter(function(p){
+    return !deptId||p.departmentId===deptId; });
+  var active=people.filter(function(p){return p.status==='active';});
+  return {total:people.length,active:active.length,
+    byDept:hr5CountBy(active,function(p){return hrDeptName(p.departmentId);}),
+    byJob:hr5CountBy(active,function(p){return hrJobName(p.jobTitleId);}),
+    byType:hr5CountBy(active,function(p){return hrLabel(HR_TYPES,p.type);}),
+    byNationality:hr5CountBy(active,function(p){return p.nationality||'—';}),
+    byStatus:hr5CountBy(people,function(p){return hrLabel(HR_STATUS,p.status);})};
+}
+function hr5ReportTurnover(from,to){
+  var hires=hrPeople().filter(function(p){
+    return hr5InRange(p.hireDate,from,to); }).length;
+  var termIds={};
+  (typeof hr4Offboarding==='function'?hr4Offboarding():[])
+    .filter(function(c){
+      return c.status==='completed'
+        &&hr5InRange(c.lastWorkingDay||(c.updatedAt||'').slice(0,10),from,to);})
+    .forEach(function(c){ termIds[c.personId]=true; });
+  hrPeople().filter(function(p){
+    return p.status==='terminated'&&!termIds[p.id]
+      &&hr5InRange((p.terminationDate||p.updatedAt||'').slice(0,10),from,to);})
+    .forEach(function(p){ termIds[p.id]=true; });
+  var terminations=Object.keys(termIds).length;
+  var endHead=hrPeople().filter(function(p){
+    return p.status==='active'; }).length;
+  var startHead=Math.max(0,endHead-hires+terminations);
+  var avg=(startHead+endHead)/2;
+  return {hires:hires,terminations:terminations,startHead:startHead,
+    endHead:endHead,avgHeadcount:hr5Round(avg),
+    rate:avg>0?hr5Round(terminations/avg*100):0};
+}
+function hr5ReportPayroll(from,to,deptId){
+  var fromM=(from||'').slice(0,7), toM=(to||'').slice(0,7);
+  var runs=(typeof hr3Runs==='function'?hr3Runs():[]).filter(function(r){
+    return ['approved','ready','paid','locked'].includes(r.status)
+      &&(!fromM||r.period>=fromM)&&(!toM||r.period<=toM); });
+  var byDept={}, byMonth={}, comp={basic:0,allowances:0,overtime:0,
+    commissions:0,trainerEarnings:0,deductions:0,net:0,gosiEmployer:0};
+  var lines=0;
+  runs.forEach(function(r){
+    (r.lines||[]).forEach(function(l){
+      if(deptId&&l.departmentId!==deptId) return;
+      lines++;
+      var d=l.departmentName||hrDeptName(l.departmentId);
+      byDept[d]=hr5Round((byDept[d]||0)+(+l.net||0));
+      byMonth[r.period]=hr5Round((byMonth[r.period]||0)+(+l.net||0));
+      comp.basic=hr5Round(comp.basic+(+l.basic||0));
+      comp.allowances=hr5Round(comp.allowances+(+l.allowances||0));
+      comp.overtime=hr5Round(comp.overtime+(+l.overtimeAmount||0));
+      comp.commissions=hr5Round(comp.commissions+(+l.commissions||0));
+      comp.trainerEarnings=hr5Round(comp.trainerEarnings+(+l.trainerEarnings||0));
+      comp.deductions=hr5Round(comp.deductions+(+l.absenceDeduction||0)
+        +(+l.lateDeduction||0)+(+l.gosiEmployee||0)+(+l.otherDeduction||0)
+        +(+l.advanceDeduction||0)+(+l.manualDeduct||0));
+      comp.net=hr5Round(comp.net+(+l.net||0));
+      comp.gosiEmployer=hr5Round(comp.gosiEmployer+(+l.gosiEmployer||0));
+    });
+  });
+  comp.totalCost=hr5Round(comp.net+comp.gosiEmployer);
+  return {runs:runs.length,lines:lines,byDept:byDept,byMonth:byMonth,
+    components:comp};
+}
+function hr5ReportAttendance(from,to,deptId){
+  var people=hrPeople().filter(function(p){
+    return p.status==='active'&&(!deptId||p.departmentId===deptId); });
+  var ids={}; people.forEach(function(p){ids[p.id]=true;});
+  var recs=(typeof hr2Attendance==='function'?hr2Attendance():[])
+    .filter(function(a){
+      return !a.archived&&ids[a.personId]&&hr5InRange(a.date,from,to); });
+  var byStatus=hr5CountBy(recs,function(a){return a.status;});
+  var lateMinutes=recs.reduce(function(a,r){return a+(+r.lateMinutes||0);},0);
+  var year=(to||hrToday()).slice(0,4);
+  var annualRemaining=null;
+  if(typeof hr2Balance==='function'
+     &&hr2LeaveTypes().some(function(t){return t.id==='lt_annual';})){
+    annualRemaining=hr5Round(people.reduce(function(a,p){
+      return a+hr2Balance(p.id,'lt_annual',+year).remaining; },0));
+  }
+  return {records:recs.length,people:people.length,byStatus:byStatus,
+    lateMinutes:lateMinutes,annualRemaining:annualRemaining,year:year};
+}
+function hr5ReportExpiries(){
+  var buckets={expired:0,d30:0,d60:0,d90:0};
+  var items=hrExpiring(90);
+  items.forEach(function(x){
+    if(x.days<0) buckets.expired++;
+    else if(x.days<=30) buckets.d30++;
+    else if(x.days<=60) buckets.d60++;
+    else buckets.d90++;
+  });
+  return {buckets:buckets,items:items};
+}
+function hr5ReportRecruitment(){
+  var openings=typeof hr4Openings==='function'?hr4Openings():[];
+  var candidates=typeof hr4Candidates==='function'?hr4Candidates():[];
+  var funnel=hr5CountBy(candidates,function(c){return c.stage;});
+  var filled=openings.filter(function(o){
+    return o.filledDate&&o.openedDate; });
+  var avgDays=filled.length?hr5Round(filled.reduce(function(a,o){
+    return a+(new Date(o.filledDate)-new Date(o.openedDate))/86400000;
+  },0)/filled.length):null;
+  return {openings:openings.length,
+    open:openings.filter(function(o){return o.status==='open';}).length,
+    candidates:candidates.length,funnel:funnel,
+    hired:candidates.filter(function(c){return c.stage==='hired';}).length,
+    avgTimeToFillDays:avgDays};
+}
+function hr5SessionTrainees(s){
+  if(+s.traineesCount) return +s.traineesCount;
+  if(+s.headcount) return +s.headcount;
+  if(Array.isArray(s.companies))
+    return s.companies.reduce(function(a,c){
+      return a+(+c.count||+c.headcount||0); },0);
+  if(Array.isArray(s.attendance)) return s.attendance.length;
+  return 0;
+}
+function hr5TrainerUtilization(from,to){
+  var months=1;
+  if(from&&to){
+    months=Math.max(1,(+to.slice(0,4)-+from.slice(0,4))*12
+      +(+to.slice(5,7)-+from.slice(5,7))+1);
+  }
+  var available=(+hr5Settings().trainerAvailableHoursMonth||80)*months;
+  var byName={};
+  function row(name){
+    if(!byName[name]) byName[name]={name:name,sessions:0,cancelled:0,
+      hours:0,trainees:0,earnings:0,revenue:0,rating:0,personId:''};
+    return byName[name];
+  }
+  var sessions=(DB.sessions||[]).filter(function(s){
+    return s&&s.trainer&&hr5InRange(s.startDate,from,to); });
+  sessions.forEach(function(s){
+    var r=row(s.trainer);
+    if(/ملغ|cancel/i.test(String(s.status||''))){ r.cancelled++; return; }
+    r.sessions++;
+    r.hours=hr5Round(r.hours+(typeof hr3SessionHours==='function'
+      ?hr3SessionHours(s):0));
+    r.trainees+=hr5SessionTrainees(s);
+    if(typeof hr3SessionRevenue==='function')
+      r.revenue=hr5Round(r.revenue
+        +hr3SessionRevenue(s,String(s.startDate).slice(0,7)));
+  });
+  (DB.trainers||[]).forEach(function(t){
+    if(byName[t.name]) byName[t.name].rating=+t.rating||0; });
+  (typeof hr3Earnings==='function'?hr3Earnings():[])
+    .filter(function(e){
+      return ['approved','paid'].includes(e.status)
+        &&hr5InRange(e.sessionDate,from,to); })
+    .forEach(function(e){
+      var r=row(hrPersonName(e.personId));
+      r.personId=e.personId;
+      r.earnings=hr5Round(r.earnings+(+e.amount||0));
+    });
+  hrPeople().forEach(function(p){
+    if(byName[p.name]) byName[p.name].personId=p.id; });
+  var rows=Object.keys(byName).map(function(k){
+    var r=byName[k];
+    r.utilization=available>0?hr5Round(r.hours/available*100):0;
+    r.margin=hr5Round(r.revenue-r.earnings);
+    var person=r.personId?hrPerson(r.personId):null;
+    r.expiringCerts=person?hrDocs().filter(function(d){
+      return d.personId===person.id&&d.status!=='archived'
+        &&d.type==='certification'&&d.expiryDate
+        &&hrDaysUntil(d.expiryDate)<=90; }).length:0;
+    return r;
+  }).sort(function(a,b){return b.hours-a.hours;});
+  return {rows:rows,sessions:sessions.length,availableHours:available,
+    months:months};
+}
+function hr5ReportPerformance(){
+  var reviews=hr5Reviews().filter(function(r){return r.status!=='archived';});
+  var approved=reviews.filter(function(r){
+    return ['approved','acknowledged'].includes(r.status)
+      &&r.finalScore!=null; });
+  var bands=hr5CountBy(approved,function(r){return r.band||'—';});
+  var goals=hr5Goals().filter(function(g){return g.status!=='archived';});
+  var avgProgress=goals.length?hr5Round(goals.reduce(function(a,g){
+    return a+hr5GoalProgress(g); },0)/goals.length):0;
+  var dev=hr5DevPlans().filter(function(d){return d.status!=='archived';});
+  return {reviews:reviews.length,approved:approved.length,bands:bands,
+    goals:goals.length,avgGoalProgress:avgProgress,
+    devPlans:dev.length,
+    devDone:dev.filter(function(d){return d.status==='done';}).length,
+    devOverdue:dev.filter(hr5DevOverdue).length};
+}
+
+// ── Performance tab render ──
+function hr5SetFilter(k,v){ _hr5State[k]=v; renderHR(); }
+function hr5SalesTargetCard(){
+  // Existing sales targets (tf4_person_targets, keyed by user id) are
+  // shown READ-ONLY here; HR goals remain standalone to avoid double
+  // entry or silently changing sales-module behaviour.
+  if(typeof getPersonTargets!=='function') return '';
+  var targets={};
+  try{ targets=getPersonTargets()||{}; }catch(e){ return ''; }
+  var rows=hr5ScopedPeople().filter(function(p){
+    return p.userId&&targets[p.userId]; });
+  if(!rows.length) return '';
+  return '<div class="card"><div class="section-title">🎯 '
+    +hrT('أهداف المبيعات الحالية (للعرض فقط من وحدة المبيعات)',
+      'Current sales targets (read-only, from Sales module)')+'</div>'
+    +'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')
+    +'</th><th>'+hrT('شهري','Monthly')+'</th><th>'+hrT('ربع سنوي','Quarterly')
+    +'</th></tr></thead><tbody>'
+    +rows.map(function(p){
+      var t=targets[p.userId]||{};
+      return '<tr><td>'+hrEsc(p.name)+'</td><td>'+hr5Money(t.monthly)
+        +'</td><td>'+hr5Money(t.quarterly)+'</td></tr>'; }).join('')
+    +'</tbody></table></div></div>';
+}
+function hr5RenderPerformance(){
+  var canAdd=hrCan('hr-performance','add')||hr2IsManager();
+  var canEdit=hrCan('hr-performance','edit');
+  var people=hr5ScopedPeople();
+  var ids={}; people.forEach(function(p){ids[p.id]=true;});
+  var goals=hr5Goals().filter(function(g){
+    return g.status!=='archived'
+      &&(g.scope!=='person'||ids[g.personId]
+         ||hrCan('hr-performance','view')); });
+  var weightWarnings={};
+  goals.filter(function(g){return g.scope==='person';}).forEach(function(g){
+    var w=hr5GoalWeights(g.personId,g.periodLabel);
+    if(w.warning) weightWarnings[g.personId+'|'+g.periodLabel]=w.total;
+  });
+  var html='';
+  html+='<div class="card"><div class="section-title">🎯 '
+    +hrT('الأهداف ومؤشرات الأداء','Goals & KPIs')
+    +(canAdd?' <button class="btn btn-teal btn-sm" onclick="hr5GoalForm()">+ '
+      +hrT('هدف','Goal')+'</button>':'')+'</div>'
+    +Object.keys(weightWarnings).map(function(k){
+      var parts=k.split('|');
+      return '<div style="color:#E67E22;font-size:12px;margin-bottom:6px">⚠️ '
+        +hrEsc(hrPersonName(parts[0]))+' — '+hrEsc(parts[1])+': '
+        +hrT('مجموع الأوزان ','weights total ')+weightWarnings[k]
+        +'% ('+hrT('المفروض 100%','should be 100%')+')</div>';
+    }).join('')
+    +(goals.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('الهدف','Goal')+'</th><th>'+hrT('المالك','Owner')+'</th><th>'
+      +hrT('الفترة','Period')+'</th><th>'+hrT('الوزن','Weight')+'</th><th>'
+      +hrT('المحقق/المستهدف','Actual/Target')+'</th><th>'
+      +hrT('التقدم','Progress')+'</th><th>'+hrT('الحالة','Status')
+      +'</th><th></th></tr></thead><tbody>'
+      +goals.map(function(g){
+        return hr5GoalRow(g,canEdit||hr5CanManagePerson(g.personId));
+      }).join('')+'</tbody></table></div>'
+      :hrEmpty(hrT('لا أهداف بعد.','No goals yet.')))
+    +'</div>';
+  html+=hr5SalesTargetCard();
+  var cycles=hr5Cycles().filter(function(c){return c.status!=='archived';});
+  var reviews=hr5Reviews().filter(function(r){
+    return r.status!=='archived'&&hr5CanSeeReview(r); });
+  html+='<div class="card"><div class="section-title">🏆 '
+    +hrT('دورات وتقييمات الأداء','Review cycles & reviews')
+    +(hrCan('hr-performance','add')
+      ?' <button class="btn btn-teal btn-sm" onclick="hr5CycleForm()">+ '
+        +hrT('دورة','Cycle')+'</button>':'')
+    +(canAdd?' <button class="btn btn-ghost btn-sm" onclick="hr5ReviewForm()">+ '
+      +hrT('تقييم','Review')+'</button>':'')+'</div>'
+    +(cycles.length?'<div style="margin-bottom:10px">'
+      +cycles.map(function(c){
+        return '<span class="pill" style="background:rgba(35,160,181,.15);color:#23A0B5;margin-inline-end:6px">'
+          +hrEsc(c.name)+' · '+hrEsc(c.periodLabel||'')+' · '
+          +hrT({draft:'مسودة',open:'مفتوحة',closed:'مغلقة'}[c.status]||c.status,
+               {draft:'Draft',open:'Open',closed:'Closed'}[c.status]||c.status)
+          +'</span>'
+          +(canEdit?'<button class="btn btn-ghost btn-sm" onclick="hr5CycleForm(\''
+            +c.id+'\')">'+hrT('تعديل','Edit')+'</button> ':'');
+      }).join('')+'</div>'
+      :hrEmpty(hrT('لا دورات تقييم بعد.','No review cycles yet.')))
+    +(reviews.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('الموظف','Employee')+'</th><th>'+hrT('الدورة','Cycle')+'</th><th>'
+      +hrT('المدير','Manager')+'</th><th>'+hrT('ذاتي','Self')+'</th><th>'
+      +hrT('النهائي','Final')+'</th><th>'+hrT('الحالة','Status')
+      +'</th><th></th></tr></thead><tbody>'
+      +reviews.map(hr5ReviewRow).join('')+'</tbody></table></div>'
+      :'<div style="color:#6A85A5">'+hrT('لا تقييمات ظاهرة لك.','No reviews visible to you.')+'</div>')
+    +'<div style="color:#6A85A5;font-size:11px;margin-top:8px">'
+    +hrT('التقييم لا يرتبط تلقائيًا بالراتب؛ أي قرار مالي يمر بمسير الرواتب واعتماداته.',
+      'Reviews never change salary automatically; pay decisions go through payroll approvals.')
+    +'</div></div>';
+  // Skills matrix
+  var skills=hr5Skills().filter(function(s){return s.status!=='archived';});
+  var matrixPeople=people.filter(function(p){
+    return !_hr5State.matrixDept||p.departmentId===_hr5State.matrixDept; });
+  var expiring=hr5ExpiringSkills(90);
+  html+='<div class="card"><div class="section-title">🧩 '
+    +hrT('مصفوفة المهارات والاعتمادات','Skills & certifications matrix')
+    +(hrCan('hr-performance','add')
+      ?' <button class="btn btn-teal btn-sm" onclick="hr5SkillForm()">+ '
+        +hrT('مهارة','Skill')+'</button>':'')+'</div>'
+    +hrField('hr5-matrix-dept',hrT('القسم','Department'),
+      '<select class="fc" onchange="hr5SetFilter(\'matrixDept\',this.value)">'
+      +'<option value="">'+hrT('كل الأقسام','All departments')+'</option>'
+      +hrDepts().filter(function(d){return d.status!=='archived';}).map(function(d){
+        return '<option value="'+d.id+'"'
+          +(_hr5State.matrixDept===d.id?' selected':'')+'>'+hrEsc(d.name)+'</option>';
+      }).join('')+'</select>')
+    +(skills.length&&matrixPeople.length
+      ?'<div class="tbl-wrap"><table><thead><tr><th>'+hrT('الشخص','Person')
+        +'</th>'+skills.map(function(s){
+          return '<th>'+hrEsc(s.name)+'</th>'; }).join('')
+        +'<th>'+hrT('فجوات','Gaps')+'</th><th></th></tr></thead><tbody>'
+        +matrixPeople.map(function(p){
+          var mine={};
+          hr5PersonSkills().filter(function(x){
+            return x.personId===p.id&&x.status!=='archived';})
+            .forEach(function(x){ mine[x.skillId]=x; });
+          var gaps=hr5SkillGaps(p);
+          return '<tr><td><b>'+hrEsc(p.name)+'</b></td>'
+            +skills.map(function(s){
+              var x=mine[s.id];
+              if(!x) return '<td style="color:#6A85A5">—</td>';
+              var exp=x.expiryDate&&hrDaysUntil(x.expiryDate)<0;
+              var soon=x.expiryDate&&hrDaysUntil(x.expiryDate)<=90;
+              return '<td style="color:'+(exp?'#E74C3C':soon?'#E67E22':'#1A8A5A')+'">'
+                +(+x.level||0)+(x.expiryDate?' ('+hrEsc(x.expiryDate)+')':'')+'</td>';
+            }).join('')
+            +'<td>'+(gaps.length?'<span style="color:#E67E22">'
+              +gaps.map(function(g){
+                return hrEsc(g.skill.name)+' '+g.have+'/'+g.required
+                  +(g.expired?' ⏰':''); }).join('، ')+'</span>'
+              :'<span style="color:#1A8A5A">✓</span>')+'</td>'
+            +'<td><button class="btn btn-ghost btn-sm" onclick="hr5PersonSkillForm(\''
+            +p.id+'\')">+ '+hrT('مهارة','Skill')+'</button></td></tr>';
+        }).join('')+'</tbody></table></div>'
+      :hrEmpty(hrT('أضف مهارات للكتالوج لعرض المصفوفة.',
+        'Add catalog skills to show the matrix.')))
+    +(expiring.length?'<div style="margin-top:10px"><b style="color:#E67E22">⏳ '
+      +hrT('مهارات/اعتمادات تنتهي خلال 90 يوم: ','Skills/certifications expiring in 90 days: ')
+      +'</b>'+expiring.slice(0,10).map(function(x){
+        var s=hrById(hr5Skills(),x.skillId);
+        return hrEsc(hrPersonName(x.personId))+' — '+hrEsc(s?s.name:'')
+          +' ('+hrEsc(x.expiryDate)+')';
+      }).join(' · ')+'</div>':'')
+    +'</div>';
+  var dev=hr5DevPlans().filter(function(d){
+    return d.status!=='archived'&&(ids[d.personId]
+      ||hrCan('hr-performance','view')); });
+  html+='<div class="card"><div class="section-title">🌱 '
+    +hrT('خطط التطوير','Development plans')
+    +(canAdd?' <button class="btn btn-teal btn-sm" onclick="hr5DevForm()">+ '
+      +hrT('خطة','Plan')+'</button>':'')+'</div>'
+    +(dev.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('الإجراء','Action')+'</th><th>'+hrT('الشخص','Person')+'</th><th>'
+      +hrT('النوع','Type')+'</th><th>'+hrT('المسؤول','Owner')+'</th><th>'
+      +hrT('الاستحقاق','Due')+'</th><th>'+hrT('التكلفة','Cost')+'</th><th>'
+      +hrT('الحالة','Status')+'</th><th></th></tr></thead><tbody>'
+      +dev.map(function(d){
+        return hr5DevRow(d,canEdit||hr5CanManagePerson(d.personId));
+      }).join('')+'</tbody></table></div>'
+      :hrEmpty(hrT('لا خطط تطوير بعد.','No development plans yet.')))
+    +'</div>';
+  return html;
+}
+
+// ── Reports tab render ──
+function hr5ReportCard(id,title,definition,sourceCount,bodyHtml){
+  var f=_hr5State;
+  var filterTxt=(f.repFrom||f.repTo)
+    ?hrT('الفترة: ','Period: ')+(f.repFrom||'…')+' ← '+(f.repTo||'…')
+    :hrT('الفترة: كل البيانات','Period: all data');
+  if(f.repDept) filterTxt+=' · '+hrT('القسم: ','Dept: ')+hrDeptName(f.repDept);
+  return '<div class="card"><div class="section-title">'+title
+    +' <button class="btn btn-ghost btn-sm" onclick="hr5ExportReport(\''+id+'\')">⬇ CSV</button></div>'
+    +'<div style="color:#6A85A5;font-size:11px;margin-bottom:8px">'
+    +hrT('التعريف: ','Definition: ')+definition+'<br>'+filterTxt
+    +' · '+hrT('سجلات مصدر: ','Source records: ')+sourceCount
+    +' · '+hrT('أُنشئ: ','Generated: ')
+    +new Date().toLocaleString(hrT('ar-EG','en-GB'))+'</div>'
+    +bodyHtml+'</div>';
+}
+function hr5KvTable(obj,money){
+  var keys=Object.keys(obj);
+  if(!keys.length) return '<div style="color:#6A85A5">—</div>';
+  return '<div class="tbl-wrap"><table><tbody>'
+    +keys.sort().map(function(k){
+      return '<tr><td>'+hrEsc(k)+'</td><td><b>'
+        +(money?hr5Money(obj[k]):obj[k])+'</b></td></tr>'; }).join('')
+    +'</tbody></table></div>';
+}
+function hr5RenderReports(){
+  if(!_hr5State.repFrom&&!_hr5State.repTo){
+    var y=new Date().getFullYear();
+    _hr5State.repFrom=y+'-01-01'; _hr5State.repTo=hrToday();
+  }
+  var from=_hr5State.repFrom, to=_hr5State.repTo, dept=_hr5State.repDept;
+  var html='<div class="card"><div class="section-title">📈 '
+    +hrT('تقارير الموارد البشرية','HR reports')
+    +' <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ '
+    +hrT('طباعة','Print')+'</button>'
+    +(hrCan('hr-reports','edit')
+      ?' <button class="btn btn-ghost btn-sm" onclick="hr5SettingsForm()">⚙️ '
+        +hrT('إعدادات','Settings')+'</button>':'')
+    +'</div><div class="form-row">'
+    +hrField('hr5-rep-from',hrT('من','From'),
+      '<input class="fc" type="date" value="'+from
+      +'" onchange="hr5SetFilter(\'repFrom\',this.value)">')
+    +hrField('hr5-rep-to',hrT('إلى','To'),
+      '<input class="fc" type="date" value="'+to
+      +'" onchange="hr5SetFilter(\'repTo\',this.value)">')
+    +hrField('hr5-rep-dept',hrT('القسم','Department'),
+      '<select class="fc" onchange="hr5SetFilter(\'repDept\',this.value)">'
+      +'<option value="">'+hrT('كل الأقسام','All departments')+'</option>'
+      +hrDepts().filter(function(d){return d.status!=='archived';}).map(function(d){
+        return '<option value="'+d.id+'"'+(dept===d.id?' selected':'')+'>'
+          +hrEsc(d.name)+'</option>'; }).join('')+'</select>')
+    +'</div></div>';
+  var hc=hr5ReportHeadcount(dept);
+  html+=hr5ReportCard('headcount','👥 '+hrT('عدد الموظفين','Headcount'),
+    hrT('أشخاص نشطون في ملفات HR موزعين حسب القسم والوظيفة والنوع والجنسية؛ الإجمالي يطابق مجموع أي توزيع.',
+      'Active HR people by department/job/type/nationality; total matches every breakdown sum.'),
+    hc.total,
+    '<div class="kpi-grid">'+hrKpi(hrT('نشطون','Active'),hc.active,'#1A8A5A')
+    +hrKpi(hrT('إجمالي الملفات','Total files'),hc.total)+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'
+    +'<div><b>'+hrT('حسب القسم','By department')+'</b>'+hr5KvTable(hc.byDept)+'</div>'
+    +'<div><b>'+hrT('حسب الوظيفة','By job')+'</b>'+hr5KvTable(hc.byJob)+'</div>'
+    +'<div><b>'+hrT('حسب النوع','By type')+'</b>'+hr5KvTable(hc.byType)+'</div>'
+    +'<div><b>'+hrT('حسب الجنسية','By nationality')+'</b>'+hr5KvTable(hc.byNationality)+'</div>'
+    +'<div><b>'+hrT('حسب الحالة','By status')+'</b>'+hr5KvTable(hc.byStatus)+'</div></div>');
+  var tv=hr5ReportTurnover(from,to);
+  html+=hr5ReportCard('turnover','🔄 '+hrT('التعيينات والدوران','Hires & turnover'),
+    hrT('تعيينات بتاريخ الالتحاق داخل الفترة؛ إنهاءات من حالات إنهاء خدمة مكتملة أو حالة «منتهية خدمته»؛ الدوران = الإنهاءات ÷ متوسط عدد الموظفين (بداية/نهاية الفترة) × 100.',
+      'Hires by hire date in period; terminations from completed offboarding or terminated status; turnover = terminations / average headcount x 100.'),
+    tv.hires+tv.terminations,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('تعيينات','Hires'),tv.hires,'#1A8A5A')
+    +hrKpi(hrT('إنهاءات','Terminations'),tv.terminations,'#E74C3C')
+    +hrKpi(hrT('متوسط العدد','Avg headcount'),tv.avgHeadcount)
+    +hrKpi(hrT('معدل الدوران %','Turnover %'),tv.rate+'%','#C9A84C')
+    +'</div>');
+  var pay=hr5ReportPayroll(from,to,dept);
+  html+=hr5ReportCard('payroll','💰 '+hrT('تكلفة الرواتب','Payroll cost'),
+    hrT('مسيرات معتمدة/جاهزة/مدفوعة/مقفلة فقط، بسطورها؛ الصافي حسب القسم والشهر والمكون. المبالغ تظهر فقط بصلاحية رواتب.',
+      'Approved/ready/paid/locked runs only, from their lines; net by department/month/component. Amounts need payroll permission.'),
+    pay.lines,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('مسيرات','Runs'),pay.runs)
+    +hrKpi(hrT('صافي','Net'),hr5Money(pay.components.net),'#1A8A5A')
+    +hrKpi(hrT('إجمالي التكلفة','Total cost'),hr5Money(pay.components.totalCost),'#C9A84C')
+    +'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'
+    +'<div><b>'+hrT('صافي حسب القسم','Net by department')+'</b>'+hr5KvTable(pay.byDept,true)+'</div>'
+    +'<div><b>'+hrT('صافي حسب الشهر','Net by month')+'</b>'+hr5KvTable(pay.byMonth,true)+'</div>'
+    +'<div><b>'+hrT('حسب المكون','By component')+'</b>'+hr5KvTable({
+        'أساسي':pay.components.basic,'بدلات':pay.components.allowances,
+        'إضافي':pay.components.overtime,'عمولات':pay.components.commissions,
+        'مستحقات مدربين':pay.components.trainerEarnings,
+        'استقطاعات':pay.components.deductions,
+        'تأمينات جهة العمل':pay.components.gosiEmployer},true)+'</div></div>');
+  var att=hr5ReportAttendance(from,to,dept);
+  html+=hr5ReportCard('attendance','🕘 '+hrT('الغياب والتأخير والإجازات','Absence, lateness & leave'),
+    hrT('سجلات حضور يومية داخل الفترة حسب الحالة؛ رصيد الإجازة السنوية المتبقي مجموع أرصدة النشطين للسنة الحالية.',
+      'Daily attendance records in period by status; annual leave remaining summed over active people for the year.'),
+    att.records,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('سجلات','Records'),att.records)
+    +hrKpi(hrT('غياب','Absent'),att.byStatus.absent||0,'#E74C3C')
+    +hrKpi(hrT('تأخير (أيام)','Late days'),att.byStatus.late||0,'#E67E22')
+    +hrKpi(hrT('دقائق تأخير','Late minutes'),att.lateMinutes,'#E67E22')
+    +hrKpi(hrT('إجازة (أيام)','Leave days'),att.byStatus.leave||0,'#C9A84C')
+    +hrKpi(hrT('رصيد سنوي متبقٍ','Annual balance left'),
+      att.annualRemaining==null?'—':att.annualRemaining,'#1A8A5A')
+    +'</div>');
+  var exp=hr5ReportExpiries();
+  html+=hr5ReportCard('expiries','⏳ '+hrT('انتهاءات العقود والمستندات','Contract & document expiries'),
+    hrT('عقود نشطة/بانتظار توقيع ومستندات غير مؤرشفة تنتهي خلال 90 يومًا أو منتهية.',
+      'Active/pending contracts and unarchived documents expired or expiring within 90 days.'),
+    exp.items.length,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('منتهية','Expired'),exp.buckets.expired,'#E74C3C')
+    +hrKpi(hrT('خلال 30 يوم','Within 30d'),exp.buckets.d30,'#E67E22')
+    +hrKpi(hrT('خلال 60 يوم','Within 60d'),exp.buckets.d60,'#C9A84C')
+    +hrKpi(hrT('خلال 90 يوم','Within 90d'),exp.buckets.d90,'#23A0B5')
+    +'</div>'
+    +(exp.items.length?exp.items.slice(0,15).map(function(x){
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +'<span><b>'+hrEsc(hrPersonName(x.personId))+'</b> — '+hrEsc(x.title)
+        +'</span>'+hrExpiryBadge(x.date)+'</div>'; }).join(''):''));
+  var rec=hr5ReportRecruitment();
+  html+=hr5ReportCard('recruitment','🧲 '+hrT('التوظيف','Recruitment'),
+    hrT('مرشحون حسب المرحلة الحالية؛ زمن الشغل متوسط أيام فتح الوظيفة حتى شغلها.',
+      'Candidates by current stage; time-to-fill averages opened-to-filled days.'),
+    rec.candidates,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('وظائف مفتوحة','Open positions'),rec.open,'#23A0B5')
+    +hrKpi(hrT('مرشحون','Candidates'),rec.candidates)
+    +hrKpi(hrT('تم تعيينهم','Hired'),rec.hired,'#1A8A5A')
+    +hrKpi(hrT('زمن الشغل (يوم)','Time to fill (days)'),
+      rec.avgTimeToFillDays==null?'—':rec.avgTimeToFillDays,'#C9A84C')
+    +'</div>'+hr5KvTable(rec.funnel));
+  var onb=typeof hr4Onboarding==='function'?hr4Onboarding():[];
+  var overdueTasks=onb.filter(function(x){
+    return x.kind==='instance'&&x.status==='active'; })
+    .reduce(function(a,x){
+      return a+(typeof hr4OnboardingProgress==='function'
+        ?hr4OnboardingProgress(x).overdue:0); },0);
+  var assets=typeof hr4Assets==='function'?hr4Assets():[];
+  html+=hr5ReportCard('ops','🎒 '+hrT('التهيئة والعهد','Onboarding & assets'),
+    hrT('مهام تهيئة متأخرة في قوائم نشطة؛ عهد حسب الحالة الحالية.',
+      'Overdue tasks in active onboarding lists; assets by current status.'),
+    assets.length,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('مهام تهيئة متأخرة','Overdue onboarding tasks'),
+      overdueTasks,overdueTasks?'#E74C3C':'#1A8A5A')
+    +hrKpi(hrT('عهد مسلمة','Assets assigned'),
+      assets.filter(function(a){return a.status==='assigned';}).length,'#C9A84C')
+    +hrKpi(hrT('عهد مفقودة','Assets lost'),
+      assets.filter(function(a){return a.status==='lost';}).length,'#E74C3C')
+    +'</div>'+hr5KvTable(hr5CountBy(assets,function(a){
+      return hrLabel(HR4_ASSET_STATUS,a.status); })));
+  var util=hr5TrainerUtilization(from,to);
+  html+=hr5ReportCard('trainers','🏋️ '+hrT('استخدام المدربين','Trainer utilization'),
+    hrT('جلسات داخل الفترة مطابقة باسم المدرب في الجلسة (نموذج البيانات الحالي بالاسم لا بالمعرف)؛ الساعات من وقت البداية/النهاية؛ المتدربون من عدد الجلسة إن وجد؛ التكلفة مستحقات معتمدة/مدفوعة؛ الإيراد تقديري بمطابقة فواتير نفس الشهر والدورة/العميل كما في الدفعة 3 وقد يتكرر عبر جلسات؛ الاستخدام = الساعات ÷ الساعات المتاحة الإعدادية. حضور/نجاح المتدربين غير مرتبط بالجلسة في البيانات الحالية فيظهر غير متاح.',
+      'Sessions in period matched by trainer NAME (current data model); hours from start/end; trainees from session headcount when present; cost = approved/paid earnings; revenue is the Batch 3 same-month invoice-matching estimate and may repeat across sessions; utilization = hours / configured available hours. Trainee attendance/pass is not session-linked in current data.'),
+    util.sessions,
+    util.rows.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('المدرب','Trainer')+'</th><th>'+hrT('جلسات','Sessions')+'</th><th>'
+      +hrT('ملغاة','Cancelled')+'</th><th>'+hrT('ساعات','Hours')+'</th><th>'
+      +hrT('استخدام %','Utilization %')+'</th><th>'+hrT('متدربون','Trainees')
+      +'</th><th>'+hrT('تقييم','Rating')+'</th><th>'+hrT('تكلفة','Cost')
+      +'</th><th>'+hrT('إيراد تقديري','Revenue est.')+'</th><th>'
+      +hrT('هامش تقديري','Margin est.')+'</th><th>'
+      +hrT('اعتمادات تنتهي','Expiring certs')+'</th></tr></thead><tbody>'
+      +util.rows.map(function(r){
+        return '<tr><td><b>'+hrEsc(r.name)+'</b></td><td>'+r.sessions
+          +'</td><td>'+r.cancelled+'</td><td>'+r.hours+'</td><td>'
+          +r.utilization+'%</td><td>'+r.trainees+'</td><td>'
+          +(r.rating?r.rating+' ⭐':'—')+'</td><td>'+hr5Money(r.earnings)
+          +'</td><td>'+hr5Money(r.revenue)+'</td><td>'+hr5Money(r.margin)
+          +'</td><td>'+r.expiringCerts+'</td></tr>'; }).join('')
+      +'</tbody></table></div>'
+      :hrEmpty(hrT('لا جلسات في الفترة.','No sessions in period.')));
+  var perf=hr5ReportPerformance();
+  html+=hr5ReportCard('performance','🏆 '+hrT('الأداء','Performance'),
+    hrT('توزيع تقديرات التقييمات المعتمدة؛ متوسط تقدم كل الأهداف غير المؤرشفة؛ خطط تطوير منجزة/متأخرة.',
+      'Rating bands of approved reviews; average progress of unarchived goals; development plans done/overdue.'),
+    perf.reviews+perf.goals,
+    '<div class="kpi-grid">'
+    +hrKpi(hrT('تقييمات معتمدة','Approved reviews'),perf.approved,'#1A8A5A')
+    +hrKpi(hrT('متوسط تقدم الأهداف %','Avg goal progress %'),
+      perf.avgGoalProgress+'%','#C9A84C')
+    +hrKpi(hrT('خطط تطوير منجزة','Dev plans done'),
+      perf.devDone+'/'+perf.devPlans,'#23A0B5')
+    +hrKpi(hrT('خطط متأخرة','Dev plans overdue'),
+      perf.devOverdue,perf.devOverdue?'#E74C3C':'#1A8A5A')
+    +'</div>'+hr5KvTable(perf.bands));
+  return html;
+}
+function hr5SettingsForm(){
+  var s=hr5Settings();
+  var body=hrField('hr5-set-hours',
+      hrT('ساعات المدرب المتاحة شهريًا (لحساب الاستخدام)',
+        'Trainer available hours / month (utilization)'),
+      hrInput('hr5-set-hours',s.trainerAvailableHoursMonth,'number','min="1"'))
+    +hrField('hr5-set-self',
+      hrT('السماح للموظف بتحديث محقق هدفه (1/0)',
+        'Allow employee goal self-update (1/0)'),
+      hrInput('hr5-set-self',s.goalSelfUpdate?1:0,'number','min="0" max="1"'));
+  hrOpenForm(hrT('إعدادات تقارير HR','HR report settings'),body,'hr5SaveSettings()');
+}
+function hr5SaveSettings(){
+  var s=hr5Settings();
+  s.trainerAvailableHoursMonth=Math.max(1,+hrVal('hr5-set-hours')||80);
+  s.goalSelfUpdate=hrVal('hr5-set-self')!=='0';
+  hrTouch(s,false);
+  hrPersist('update','reportSettings',s.id,'',
+    hrT('تحديث إعدادات تقارير HR','HR report settings updated'));
+  hrCloseForm(); renderHR();
+}
+function hr5ExportReport(kind){
+  if(!hrCan('hr-reports','export')){
+    alert(hrT('ليس لديك صلاحية تصدير','No export permission')); return; }
+  var from=_hr5State.repFrom,to=_hr5State.repTo,dept=_hr5State.repDept;
+  var rows=[['Report',kind],['From',from],['To',to],
+    ['Department',dept?hrDeptName(dept):'All'],
+    ['Generated',new Date().toISOString()],[]];
+  var money=hr5CanSeeMoney();
+  function kv(title,obj,isMoney){
+    rows.push([title]);
+    Object.keys(obj).sort().forEach(function(k){
+      rows.push([k,(isMoney&&!money)?'••••':obj[k]]); });
+    rows.push([]);
+  }
+  if(kind==='headcount'){
+    var hc=hr5ReportHeadcount(dept);
+    rows.push(['Active',hc.active],['Total',hc.total],[]);
+    kv('By department',hc.byDept); kv('By job',hc.byJob);
+    kv('By type',hc.byType); kv('By nationality',hc.byNationality);
+    kv('By status',hc.byStatus);
+  }else if(kind==='turnover'){
+    var tv=hr5ReportTurnover(from,to);
+    rows.push(['Hires',tv.hires],['Terminations',tv.terminations],
+      ['Avg headcount',tv.avgHeadcount],['Turnover %',tv.rate]);
+  }else if(kind==='payroll'){
+    var pay=hr5ReportPayroll(from,to,dept);
+    rows.push(['Runs',pay.runs],['Lines',pay.lines],[]);
+    kv('Net by department',pay.byDept,true);
+    kv('Net by month',pay.byMonth,true);
+    kv('Components',pay.components,true);
+  }else if(kind==='attendance'){
+    var att=hr5ReportAttendance(from,to,dept);
+    rows.push(['Records',att.records],['Late minutes',att.lateMinutes],
+      ['Annual balance remaining',att.annualRemaining],[]);
+    kv('By status',att.byStatus);
+  }else if(kind==='expiries'){
+    var exp=hr5ReportExpiries();
+    rows.push(['Person','Item','Expiry','Days']);
+    exp.items.forEach(function(x){
+      rows.push([hrPersonName(x.personId),x.title,x.date,x.days]); });
+  }else if(kind==='recruitment'){
+    var rec=hr5ReportRecruitment();
+    rows.push(['Open',rec.open],['Candidates',rec.candidates],
+      ['Hired',rec.hired],['Avg time to fill days',rec.avgTimeToFillDays],[]);
+    kv('Funnel',rec.funnel);
+  }else if(kind==='trainers'){
+    var util=hr5TrainerUtilization(from,to);
+    rows.push(['Trainer','Sessions','Cancelled','Hours','Utilization %',
+      'Trainees','Rating','Cost','Revenue est.','Margin est.','Expiring certs']);
+    util.rows.forEach(function(r){
+      rows.push([r.name,r.sessions,r.cancelled,r.hours,r.utilization,
+        r.trainees,r.rating,money?r.earnings:'••••',
+        money?r.revenue:'••••',money?r.margin:'••••',r.expiringCerts]); });
+  }else if(kind==='performance'){
+    var perf=hr5ReportPerformance();
+    rows.push(['Approved reviews',perf.approved],
+      ['Avg goal progress %',perf.avgGoalProgress],
+      ['Dev done',perf.devDone],['Dev overdue',perf.devOverdue],[]);
+    kv('Bands',perf.bands);
+  }else{
+    rows.push(['Note','See on-screen report']);
+  }
+  var csv='\ufeff'+rows.map(function(r){
+    return r.map(function(c){
+      return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';
+    }).join(','); }).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='TrainFlow_HR_report_'+kind+'_'+hrToday()+'.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+  hrPersist('export','report:'+kind,'','',
+    hrT('تصدير تقرير ','Export report ')+kind);
+  renderHR();
+}
+
+// ── Self-service & dashboard ──
+function hr5SelfSection(me){
+  var myGoals=hr5Goals().filter(function(g){
+    return g.scope==='person'&&g.personId===me.id&&g.status!=='archived'; });
+  var myReviews=hr5Reviews().filter(function(r){
+    return r.personId===me.id&&hr5CanSeeReview(r); });
+  var team=hr2TeamIds(me.id);
+  var teamReviews=team.length?hr5Reviews().filter(function(r){
+    return r.managerId===me.id
+      &&['draft','self_done'].includes(r.status); }):[];
+  var mySkills=hr5PersonSkills().filter(function(x){
+    return x.personId===me.id&&x.status!=='archived'; });
+  var gaps=hr5SkillGaps(me);
+  var myDev=hr5DevPlans().filter(function(d){
+    return d.personId===me.id&&d.status!=='archived'; });
+  var html='<div class="card"><div class="section-title">🎯 '
+    +hrT('أهدافي','My goals')+'</div>'
+    +(myGoals.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('الهدف','Goal')+'</th><th>'+hrT('المالك','Owner')+'</th><th>'
+      +hrT('الفترة','Period')+'</th><th>'+hrT('الوزن','Weight')+'</th><th>'
+      +hrT('المحقق/المستهدف','Actual/Target')+'</th><th>'
+      +hrT('التقدم','Progress')+'</th><th>'+hrT('الحالة','Status')
+      +'</th><th></th></tr></thead><tbody>'
+      +myGoals.map(function(g){return hr5GoalRow(g,false);}).join('')
+      +'</tbody></table></div>'
+      :'<div style="color:#6A85A5">'+hrT('لا أهداف مسندة لي بعد.','No goals assigned yet.')+'</div>')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🏆 '
+    +hrT('تقييمي','My review')+'</div>'
+    +(myReviews.length?'<div class="tbl-wrap"><table><thead><tr><th>'
+      +hrT('الموظف','Employee')+'</th><th>'+hrT('الدورة','Cycle')+'</th><th>'
+      +hrT('المدير','Manager')+'</th><th>'+hrT('ذاتي','Self')+'</th><th>'
+      +hrT('النهائي','Final')+'</th><th>'+hrT('الحالة','Status')
+      +'</th><th></th></tr></thead><tbody>'
+      +myReviews.map(hr5ReviewRow).join('')+'</tbody></table></div>'
+      :'<div style="color:#6A85A5">'
+        +hrT('لا تقييم ظاهر بعد؛ يظهر التقييم النهائي بعد اعتماده.',
+          'No visible review yet; the final review appears after approval.')
+        +'</div>')
+    +(teamReviews.length?'<div style="margin-top:10px"><b>👥 '
+      +hrT('تقييمات فريقي بانتظاري: ','Team reviews awaiting me: ')
+      +teamReviews.length+'</b>'
+      +'<div class="tbl-wrap"><table><tbody>'
+      +teamReviews.map(hr5ReviewRow).join('')+'</tbody></table></div></div>':'')
+    +'</div>';
+  html+='<div class="card"><div class="section-title">🧩 '
+    +hrT('مهاراتي وخطط تطويري','My skills & development')+'</div>'
+    +(mySkills.length?mySkills.map(function(x){
+      var s=hrById(hr5Skills(),x.skillId);
+      return '<div style="padding:6px 0;border-bottom:1px solid rgba(26,46,74,.4)">'
+        +hrEsc(s?s.name:'')+' — '+hrT('مستوى','level')+' '+(+x.level||0)
+        +(x.expiryDate?' '+hrExpiryBadge(x.expiryDate):'')+'</div>';
+    }).join(''):'<div style="color:#6A85A5">'
+      +hrT('لا مهارات مسجلة.','No skills recorded.')+'</div>')
+    +(gaps.length?'<div style="color:#E67E22;font-size:12px;margin-top:8px">⚠️ '
+      +hrT('فجوات مقابل وظيفتي: ','Gaps vs my job: ')
+      +gaps.map(function(g){
+        return hrEsc(g.skill.name)+' '+g.have+'/'+g.required; }).join('، ')
+      +'</div>':'')
+    +(myDev.length?'<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>'
+      +hrT('الإجراء','Action')+'</th><th>'+hrT('الشخص','Person')+'</th><th>'
+      +hrT('النوع','Type')+'</th><th>'+hrT('المسؤول','Owner')+'</th><th>'
+      +hrT('الاستحقاق','Due')+'</th><th>'+hrT('التكلفة','Cost')+'</th><th>'
+      +hrT('الحالة','Status')+'</th><th></th></tr></thead><tbody>'
+      +myDev.map(function(d){return hr5DevRow(d,false);}).join('')
+      +'</tbody></table></div>':'')
+    +'</div>';
+  return html;
+}
+function hr5DashboardKpis(){
+  if(typeof CU==='undefined'||!CU) return '';
+  var canPerf=CU.dept==='ops'||hrCan('hr-performance','view');
+  var canRep=CU.dept==='ops'||hrCan('hr-reports','view');
+  if(!canPerf&&!canRep) return '';
+  var html='';
+  if(canPerf){
+    var pending=hr5Reviews().filter(function(r){
+      return ['draft','self_done','manager_done'].includes(r.status); }).length;
+    var today=hrToday();
+    var current=hr5Goals().filter(function(g){
+      return g.status==='active'
+        &&(!g.startDate||g.startDate<=today)
+        &&(!g.endDate||g.endDate>=today); });
+    var avg=current.length?hr5Round(current.reduce(function(a,g){
+      return a+hr5GoalProgress(g); },0)/current.length):0;
+    html+=hrKpi(hrT('تقييمات معلقة','Pending reviews'),pending,
+        pending?'#E67E22':'#1A8A5A')
+      +hrKpi(hrT('متوسط تقدم الأهداف الحالية %','Current goals avg %'),
+        avg+'%','#C9A84C');
+  }
+  if(canRep){
+    var expCerts=hrDocs().filter(function(d){
+      return d.status!=='archived'&&d.type==='certification'
+        &&d.expiryDate&&hrDaysUntil(d.expiryDate)<=90; }).length
+      +hr5ExpiringSkills(90).length;
+    var y=new Date().getFullYear();
+    var tv=hr5ReportTurnover(y+'-01-01',hrToday());
+    html+=hrKpi(hrT('اعتمادات تنتهي (90 يوم)','Certifications expiring (90d)'),
+        expCerts,expCerts?'#E67E22':'#1A8A5A')
+      +hrKpi(hrT('دوران السنة %','Turnover YTD %'),tv.rate+'%','#23A0B5');
+  }
   return html;
 }
 </script>
